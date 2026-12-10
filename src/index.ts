@@ -1,4 +1,4 @@
-﻿import type { PushSubscription } from "@block65/webcrypto-web-push";
+import type { PushSubscription } from "@block65/webcrypto-web-push";
 import {
 	DEFAULT_TRANSLATION,
 	formatDatePtBr,

@@ -475,7 +475,7 @@ function registerStreak() {
 
 function renderStreak() {
 	elements.streak.hidden = !streak.count;
-	elements.streak.textContent = `🔥 ${streak.count} ${streak.count === 1 ? "dia" : "dias"}`;
+	elements.streak.textContent = `Sequência de ${streak.count} ${streak.count === 1 ? "dia" : "dias"}`;
 	elements.streak.title = `${streak.count} ${streak.count === 1 ? "dia seguido" : "dias seguidos"} de leitura`;
 }
 
@@ -1218,7 +1218,8 @@ async function loadVerse() {
 		elements.date.textContent = data.date;
 		elements.verseText.textContent = data.verse.text;
 		elements.verseReference.textContent = `${data.verse.reference} · ${translationLabel(data.translation)}`;
-		elements.versePosition.textContent = `Versículo ${data.position.toLocaleString("pt-BR")} de ${data.total.toLocaleString("pt-BR")}`;
+		elements.versePosition.textContent =
+			data.verse.testament === "novo" ? "Novo Testamento" : "Antigo Testamento";
 		elements.todayReference.textContent = `${data.verse.book} ${data.verse.chapter}`;
 		elements.openDailyChapter.hidden = false;
 		elements.share.hidden = false;
@@ -1359,7 +1360,7 @@ function renderChapter(data) {
 		noteButton.dataset.reference = `${data.book.name} ${data.chapter}:${verse.number}`;
 		paragraph.append(number, document.createTextNode(verse.text), noteButton);
 		if (notes.some((note) => note.key === noteKey(data.book.id, data.chapter, verse.number))) {
-			noteButton.innerHTML = `${NOTE_ICON}<span style="margin-left:6px">Anotado</span>`;
+			noteButton.innerHTML = `${NOTE_ICON}<span class="verse__note-label">Anotado</span>`;
 			noteButton.title = "Editar anotação";
 		}
 
@@ -1378,13 +1379,8 @@ function renderChapter(data) {
 		markerButton.dataset.book = data.book.id;
 		markerButton.dataset.chapter = String(data.chapter);
 		markerButton.dataset.verse = String(verse.number);
-		// Highlighter pen SVG icon
-		markerButton.innerHTML = `
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-				<path d="M12 3v7l4-4" />
-				<path d="M18.375 2.625a1 1 0 0 1 1.414 0l2.828 2.828a1 1 0 0 1 0 1.414l-7.5 7.5H9.5a4.5 4.5 0 0 1-4.5-4.5v-7A4.5 4.5 0 0 1 9.5 3h7a4.5 4.5 0 0 1 4.5 4.5v2.125" />
-			</svg>
-		`;
+		markerButton.innerHTML =
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>';
 		if (marker) {
 			markerButton.style.color = marker.border;
 			markerButton.dataset.color = marker.colorId;
@@ -1394,11 +1390,7 @@ function renderChapter(data) {
 			toggleMarker(data.book.id, data.chapter, verse.number);
 		});
 		paragraph.append(markerButton);
-
-		if (notes.some((note) => note.key === noteKey(data.book.id, data.chapter, verse.number))) {
-			noteButton.innerHTML = `${NOTE_ICON}<span style="margin-left:6px">Anotado</span>`;
-			noteButton.title = "Editar anotação";
-		}
+		elements.chapterText.append(paragraph);
 	}
 
 	elements.chapterText.scrollTop = 0;

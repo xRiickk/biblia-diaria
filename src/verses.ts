@@ -1,4 +1,5 @@
-﻿import rawBsl from "../data/bible.json" with { type: "json" };
+import rawBsl from "../data/bible.json" with { type: "json" };
+import { DAILY_VERSES } from "./daily-verses";
 
 export type TranslationId = "bsl" | "ara" | "arc";
 
@@ -84,6 +85,7 @@ type BibleData = {
 	info: TranslationInfo;
 	bible: Bible;
 	allVerses: Verse[];
+	dailyVerses: Verse[];
 	searchCorpus: Array<{ verse: Verse; reference: string; haystack: string }>;
 	books: Array<{
 		id: string;
@@ -141,12 +143,20 @@ function buildBibleData(id: TranslationId, bible: Bible): BibleData {
 		}
 	}
 
+	const byReference = new Map(
+		allVerses.map((verse) => [`${verse.bookId}:${verse.chapter}:${verse.verse}`, verse]),
+	);
+	const dailyVerses = DAILY_VERSES.map(([bookId, chapter, verse]) =>
+		byReference.get(`${bookId}:${chapter}:${verse}`),
+	).filter((verse): verse is Verse => verse !== undefined);
+
 	const meta = TRANSLATIONS[id];
 	return {
 		id,
 		info: { ...meta, available: true },
 		bible,
 		allVerses,
+		dailyVerses,
 		searchCorpus: allVerses.map((verse) => ({
 			verse,
 			reference: normalizeText(verse.reference),
@@ -233,19 +243,27 @@ function dayIndex(date: Date): number {
 	return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
-/** Versículo determinístico do dia: percorre a Bíblia inteira, um por dia. */
+/**
+ * Versículo determinístico do dia, escolhido da lista curada em
+ * daily-verses.ts (um por dia, na ordem da lista).
+ */
 export function verseForDate(date: Date, translationId?: unknown): Verse {
 	const data = getData(translationId);
-	return data.allVerses[dayIndex(date) % data.allVerses.length]!;
+	return data.dailyVerses[dayIndex(date) % data.dailyVerses.length]!;
+}
+
+export function dailyVerseCount(translationId?: unknown): number {
+	return getData(translationId).dailyVerses.length;
 }
 
 export function verseForToday(translationId?: unknown): Verse {
 	return verseForDate(new Date(), translationId);
 }
 
+/** Posição do versículo do dia dentro da lista curada (1..dailyVerseCount). */
 export function positionForDate(date: Date, translationId?: unknown): number {
 	const data = getData(translationId);
-	return (dayIndex(date) % data.allVerses.length) + 1;
+	return (dayIndex(date) % data.dailyVerses.length) + 1;
 }
 
 export function totalVersesFor(translationId?: unknown): number {
@@ -279,8 +297,8 @@ export function recentVerses(days = 7, now = new Date(), translationId?: unknown
 		return {
 			date: date.toISOString().slice(0, 10),
 			label: utcDayFormatter.format(date),
-			verse: data.allVerses[index % data.allVerses.length]!,
-			position: (index % data.allVerses.length) + 1,
+			verse: data.dailyVerses[index % data.dailyVerses.length]!,
+			position: (index % data.dailyVerses.length) + 1,
 		};
 	});
 }
