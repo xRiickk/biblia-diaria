@@ -1,6 +1,7 @@
-﻿import { SELF } from "cloudflare:test";
+import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 import { fetchStudies } from "../src/studies.ts";
+import { DAILY_VERSES } from "../src/daily-verses.ts";
 import { BIBLE_STORIES } from "../src/stories.ts";
 import {
 	getChapter,
@@ -30,6 +31,22 @@ it("lista a semana no calendário de Brasília, começando hoje", () => {
 	// 01:00 UTC do dia 3 ainda é 22:00 do dia 2 em Brasília.
 	const late = recentVerses(1, new Date("2026-12-03T01:00:00Z"));
 	expect(late[0]!.date).toBe("2026-12-02");
+});
+
+it("aponta cada versículo do dia curado para um versículo que existe", () => {
+	expect(DAILY_VERSES.length).toBeGreaterThanOrEqual(200);
+	const seen = new Set<string>();
+	for (const [bookId, chapterNumber, verseNumber] of DAILY_VERSES) {
+		const key = `${bookId}:${chapterNumber}:${verseNumber}`;
+		expect(seen.has(key), `duplicado: ${key}`).toBe(false);
+		seen.add(key);
+		const chapter = getChapter(bookId, chapterNumber);
+		expect(chapter, key).toBeTruthy();
+		expect(
+			chapter!.verses.some((verse) => verse.number === verseNumber),
+			key,
+		).toBe(true);
+	}
 });
 
 it("busca versículos sem diferenciar acentos e maiúsculas", () => {

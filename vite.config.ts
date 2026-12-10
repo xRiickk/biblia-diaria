@@ -3,7 +3,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
 	plugins: [cloudflare()],
-	fmt: { useTabs: true },
+	fmt: { useTabs: true, ignorePatterns: ["data/**", "public/audio/**"] },
 	lint: {
 		options: { typeAware: true, typeCheck: true },
 	},
