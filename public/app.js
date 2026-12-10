@@ -2483,3 +2483,5 @@ async function init() {
 }
 
 init().catch((error) => console.error("Falha ao iniciar o app:", error));
+
+// LUME
