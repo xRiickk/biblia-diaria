@@ -5,6 +5,7 @@ import {
 	getAvailableTranslations,
 	getChapter,
 	getTranslationInfo,
+	getVerse,
 	listBooks,
 	positionForDate,
 	recentVerses,
@@ -14,6 +15,7 @@ import {
 	verseForToday,
 } from "./verses";
 import { BIBLE_STORIES } from "./stories";
+import { DEVOTIONAL, DEVOTIONAL_DAYS, DEVOTIONAL_PARTS } from "./devotional";
 import { fetchStudies, studiesCredit } from "./studies";
 import { getVapidKeys, sendPush } from "./webpush";
 
@@ -320,6 +322,23 @@ export default {
 
 		if (pathname === "/api/stories" && request.method === "GET") {
 			return json({ stories: BIBLE_STORIES });
+		}
+
+		if (pathname === "/api/devotional" && request.method === "GET") {
+			const translationId = getRequestedTranslation(request);
+			return json({
+				...DEVOTIONAL,
+				parts: DEVOTIONAL_PARTS,
+				days: DEVOTIONAL_DAYS.map((day) => ({
+					day: day.day,
+					partId: day.partId,
+					title: day.title,
+					reflection: day.reflection,
+					prayer: day.prayer,
+					verse: getVerse(day.bookId, day.chapter, day.verse, translationId),
+				})),
+				translation: getTranslationInfo(translationId),
+			});
 		}
 
 		if (pathname === "/api/bible/chapter" && request.method === "GET") {

@@ -142,6 +142,17 @@
 						</div>
 					</section>
 
+					<section class="card devotional-today" id="today-devotional" hidden>
+						<p class="devotional-today__eyebrow">Devocional de 30 dias</p>
+						<h2 id="today-devotional-title">A Palavra que ilumina o dia</h2>
+						<p class="devotional-today__next" id="today-devotional-next"></p>
+						<div class="devotional-today__progress" aria-hidden="true">
+							<span id="today-devotional-bar"></span>
+						</div>
+						<p class="devotional-today__meta" id="today-devotional-meta"></p>
+						<button class="button" id="today-devotional-open" type="button"></button>
+					</section>
+
 					<section class="card plan-today" id="today-plan" hidden>
 						<p class="plan-today__eyebrow">Seu plano de leitura</p>
 						<h2 id="today-plan-title"></h2>
@@ -236,6 +247,21 @@
 				</section>
 
 				<section class="panel" role="tabpanel" data-panel="estudos" hidden>
+					<section class="card devotional" id="devotional">
+						<p class="devotional__eyebrow">Devocional de 30 dias</p>
+						<h2>A Palavra que ilumina o dia</h2>
+						<p class="devotional__hint" id="devotional-intro">
+							Cinco minutos por dia, um passo de cada vez.
+						</p>
+						<div class="devotional__progress" aria-hidden="true">
+							<span id="devotional-bar"></span>
+						</div>
+						<p class="devotional__meta" id="devotional-meta" aria-live="polite"></p>
+						<div id="devotional-map" aria-live="polite">Carregando…</div>
+						<div id="devotional-day" hidden></div>
+						<p class="devotional__encouragement" id="devotional-encouragement"></p>
+					</section>
+
 					<section class="card stories" id="stories">
 						<div class="stories__head">
 							<span class="stories__badge" aria-hidden="true">
