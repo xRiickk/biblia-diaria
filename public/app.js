@@ -20,6 +20,7 @@ const STATS_KEY = "biblia-diaria.stats.v1";
 const PLANS_KEY = "biblia-diaria.plans.v1";
 const READING_KEY = "biblia-diaria.reading.v1";
 const GOAL_KEY = "biblia-diaria.goal.v1";
+const DEVOTIONAL_KEY = "biblia-diaria.devotional.v1";
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 
 /** Planos fixos: um capítulo por dia, sem conteúdo de terceiros. */
@@ -123,6 +124,18 @@ const elements = {
 	todayPlanMeta: document.querySelector("#today-plan-meta"),
 	todayPlanBar: document.querySelector("#today-plan-bar"),
 	todayPlanOpen: document.querySelector("#today-plan-open"),
+	todayDevotional: document.querySelector("#today-devotional"),
+	todayDevotionalTitle: document.querySelector("#today-devotional-title"),
+	todayDevotionalNext: document.querySelector("#today-devotional-next"),
+	todayDevotionalMeta: document.querySelector("#today-devotional-meta"),
+	todayDevotionalBar: document.querySelector("#today-devotional-bar"),
+	todayDevotionalOpen: document.querySelector("#today-devotional-open"),
+	devotionalIntro: document.querySelector("#devotional-intro"),
+	devotionalBar: document.querySelector("#devotional-bar"),
+	devotionalMeta: document.querySelector("#devotional-meta"),
+	devotionalMap: document.querySelector("#devotional-map"),
+	devotionalDay: document.querySelector("#devotional-day"),
+	devotionalEncouragement: document.querySelector("#devotional-encouragement"),
 	reader: document.querySelector("#reader"),
 	translation: document.querySelector("#translation"),
 	translationSelect: document.querySelector("#translation-select"),
@@ -234,6 +247,9 @@ let stats = {
 let searchTimer = null;
 let searchRequest = 0;
 let activeStory = null;
+let devotionalData = null;
+let devotionalState = { completed: [], notes: {}, startedAt: "" };
+let devotionalOpenDay = null;
 
 const NOTE_ICON =
 	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L20 8l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>';
@@ -327,6 +343,7 @@ function collectAllData() {
 		favorites: favorites,
 		markers: markers,
 		planProgress: planProgress,
+		devotional: devotionalState,
 		readingScale: readingScale,
 		voicePrefs: voicePrefs,
 		theme: theme,
@@ -366,6 +383,8 @@ function importBackup(file) {
 			if (Array.isArray(data.markers)) markers = data.markers;
 			if (data.planProgress && typeof data.planProgress === "object")
 				planProgress = data.planProgress;
+			if (data.devotional && typeof data.devotional === "object")
+				devotionalState = normalizeDevotionalState(data.devotional);
 			if (typeof data.readingScale === "number") readingScale = data.readingScale;
 			if (data.voicePrefs && typeof data.voicePrefs === "object") voicePrefs = data.voicePrefs;
 			if (data.theme === "light" || data.theme === "dark" || data.theme === "system")
@@ -389,6 +408,7 @@ function saveAllData() {
 		localStorage.setItem(FAVORITE_KEY, JSON.stringify(favorites));
 		localStorage.setItem(MARKER_KEY, JSON.stringify(markers));
 		localStorage.setItem(PLANS_KEY, JSON.stringify(planProgress));
+		localStorage.setItem(DEVOTIONAL_KEY, JSON.stringify(devotionalState));
 		localStorage.setItem(READING_KEY, String(readingScale));
 		localStorage.setItem(VOICE_KEY, JSON.stringify(voicePrefs));
 		localStorage.setItem(THEME_KEY, theme);
@@ -410,6 +430,7 @@ function applyAllData() {
 			: theme;
 	renderPlans();
 	renderTodayPlan();
+	renderDevotional();
 	renderNotes();
 }
 
@@ -757,6 +778,322 @@ function renderTodayPlan() {
 	}`;
 	elements.todayPlanBar.style.width = `${(state.completed.length / plan.days.length) * 100}%`;
 	elements.todayPlanOpen.textContent = `Ler dia ${index + 1}`;
+}
+
+/** Estado do devocional: dias concluídos e anotação de cada dia, neste aparelho. */
+function normalizeDevotionalState(value) {
+	const completed = Array.isArray(value?.completed)
+		? [
+				...new Set(value.completed.filter((day) => Number.isInteger(day) && day >= 1 && day <= 30)),
+			].sort((a, b) => a - b)
+		: [];
+	const notes = {};
+	if (value?.notes && typeof value.notes === "object") {
+		for (const [day, text] of Object.entries(value.notes)) {
+			const number = Number(day);
+			if (Number.isInteger(number) && number >= 1 && number <= 30 && typeof text === "string") {
+				notes[number] = text;
+			}
+		}
+	}
+	return {
+		completed,
+		notes,
+		startedAt: typeof value?.startedAt === "string" ? value.startedAt : "",
+	};
+}
+
+function loadDevotionalState() {
+	try {
+		devotionalState = normalizeDevotionalState(
+			JSON.parse(localStorage.getItem(DEVOTIONAL_KEY) ?? "{}"),
+		);
+	} catch {
+		devotionalState = { completed: [], notes: {}, startedAt: "" };
+	}
+}
+
+function saveDevotionalState() {
+	try {
+		localStorage.setItem(DEVOTIONAL_KEY, JSON.stringify(devotionalState));
+	} catch {
+		setMessage("Não foi possível salvar o progresso do devocional.");
+	}
+}
+
+/** Primeiro dia ainda não concluído (1–30), ou null se a jornada acabou. */
+function devotionalNextDay() {
+	for (let day = 1; day <= 30; day++) {
+		if (!devotionalState.completed.includes(day)) return day;
+	}
+	return null;
+}
+
+async function loadDevotional() {
+	try {
+		const response = await fetch(apiUrl("/api/devotional"));
+		if (!response.ok) throw new Error("Devocional indisponível.");
+		const data = await response.json();
+		if (!Array.isArray(data.days) || !Array.isArray(data.parts)) {
+			throw new Error("Devocional indisponível.");
+		}
+		devotionalData = data;
+	} catch {
+		devotionalData = null;
+	}
+	renderDevotional();
+}
+
+function renderDevotional() {
+	renderDevotionalToday();
+	if (!devotionalData) {
+		elements.devotionalMap.textContent = "Não foi possível carregar o devocional.";
+		elements.devotionalMeta.textContent = "";
+		return;
+	}
+	elements.devotionalIntro.textContent = devotionalData.intro;
+	elements.devotionalEncouragement.textContent = devotionalData.encouragement;
+	const done = devotionalState.completed.length;
+	elements.devotionalBar.style.width = `${(done / 30) * 100}%`;
+	elements.devotionalMeta.textContent =
+		done === 30
+			? "Jornada concluída — 30 de 30 dias. Que a luz continue brilhando."
+			: done === 0
+				? "30 dias, 4 partes, uma luz. Comece pelo Dia 1, sem pressa."
+				: `${done} de 30 dias concluídos · próximo: Dia ${devotionalNextDay()}`;
+	if (devotionalOpenDay === null) renderDevotionalMap();
+	else renderDevotionalDay(devotionalOpenDay);
+}
+
+function renderDevotionalToday() {
+	if (!devotionalData) {
+		elements.todayDevotional.hidden = true;
+		return;
+	}
+	const done = devotionalState.completed.length;
+	const next = devotionalNextDay();
+	elements.todayDevotional.hidden = false;
+	elements.todayDevotionalTitle.textContent = devotionalData.title;
+	elements.todayDevotionalBar.style.width = `${(done / 30) * 100}%`;
+	if (next === null) {
+		elements.todayDevotionalNext.textContent =
+			"Jornada concluída. Releia o dia que mais falou com você.";
+		elements.todayDevotionalMeta.textContent = "30 de 30 dias concluídos";
+		elements.todayDevotionalOpen.textContent = "Rever a jornada";
+	} else {
+		const day = devotionalData.days.find((item) => item.day === next);
+		elements.todayDevotionalNext.textContent = `Dia ${next} · ${day?.title ?? ""}${
+			day?.verse ? ` — ${day.verse.reference}` : ""
+		}`;
+		elements.todayDevotionalMeta.textContent =
+			done === 0 ? "Cinco minutos por dia, um passo de cada vez." : `${done} de 30 dias concluídos`;
+		elements.todayDevotionalOpen.textContent =
+			done === 0 ? "Começar o Dia 1" : `Continuar · Dia ${next}`;
+	}
+}
+
+/** Mapa da jornada: 4 partes, 30 dias, todos abertos — sem trava nem culpa. */
+function renderDevotionalMap() {
+	elements.devotionalDay.hidden = true;
+	elements.devotionalMap.hidden = false;
+	const next = devotionalNextDay();
+	const sections = devotionalData.parts.map((part) => {
+		const section = document.createElement("section");
+		section.className = "devotional-part";
+
+		const head = document.createElement("div");
+		head.className = "devotional-part__head";
+		const title = document.createElement("h3");
+		title.textContent = part.title;
+		const range = document.createElement("span");
+		range.className = "devotional-part__range";
+		range.textContent = `Dias ${part.from}–${part.to} · ${part.anchorReference}`;
+		head.append(title, range);
+
+		const description = document.createElement("p");
+		description.className = "devotional-part__desc";
+		description.textContent = part.description;
+
+		const grid = document.createElement("div");
+		grid.className = "devotional-days";
+		for (const day of devotionalData.days.filter((item) => item.partId === part.id)) {
+			const done = devotionalState.completed.includes(day.day);
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "devotional-day-chip";
+			if (done) button.classList.add("devotional-day-chip--done");
+			if (day.day === next) button.classList.add("devotional-day-chip--next");
+			button.setAttribute(
+				"aria-label",
+				`Dia ${day.day}: ${day.title}${done ? " (concluído)" : day.day === next ? " (próximo)" : ""}`,
+			);
+			const number = document.createElement("span");
+			number.className = "devotional-day-chip__number";
+			number.textContent = done ? "✓" : String(day.day);
+			const label = document.createElement("span");
+			label.className = "devotional-day-chip__title";
+			label.textContent = day.title;
+			button.append(number, label);
+			button.addEventListener("click", () => openDevotionalDay(day.day));
+			grid.append(button);
+		}
+
+		section.append(head, description, grid);
+		return section;
+	});
+	elements.devotionalMap.replaceChildren(...sections);
+}
+
+function openDevotionalDay(day) {
+	devotionalOpenDay = day;
+	if (!devotionalState.startedAt) {
+		devotionalState.startedAt = new Date().toISOString();
+		saveDevotionalState();
+	}
+	renderDevotional();
+	elements.devotionalDay.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closeDevotionalDay() {
+	devotionalOpenDay = null;
+	renderDevotional();
+}
+
+/** Página do dia, no formato do livro: versículo, reflexão, oração, anotação. */
+function renderDevotionalDay(dayNumber) {
+	const day = devotionalData.days.find((item) => item.day === dayNumber);
+	if (!day) {
+		closeDevotionalDay();
+		return;
+	}
+	const part = devotionalData.parts.find((item) => item.id === day.partId);
+	const done = devotionalState.completed.includes(day.day);
+
+	elements.devotionalMap.hidden = true;
+	elements.devotionalDay.hidden = false;
+
+	const back = document.createElement("button");
+	back.type = "button";
+	back.className = "button button--ghost devotional-page__back";
+	back.textContent = "‹ Mapa da jornada";
+	back.addEventListener("click", closeDevotionalDay);
+
+	const eyebrow = document.createElement("p");
+	eyebrow.className = "devotional-page__eyebrow";
+	eyebrow.textContent = part ? `${part.title} · Dia ${day.day} de 30` : `Dia ${day.day} de 30`;
+
+	const title = document.createElement("h3");
+	title.className = "devotional-page__title";
+	title.textContent = day.title;
+
+	const verseCard = document.createElement("figure");
+	verseCard.className = "devotional-verse";
+	const verseText = document.createElement("blockquote");
+	verseText.textContent = day.verse ? `“${day.verse.text.trim()}”` : "";
+	const verseRef = document.createElement("figcaption");
+	verseRef.textContent = day.verse?.reference ?? "";
+	verseCard.append(verseText, verseRef);
+
+	const reflectionLabel = document.createElement("p");
+	reflectionLabel.className = "devotional-page__label";
+	reflectionLabel.textContent = "Reflexão";
+	const reflection = document.createElement("p");
+	reflection.className = "devotional-page__text";
+	reflection.textContent = day.reflection;
+
+	const prayerLabel = document.createElement("p");
+	prayerLabel.className = "devotional-page__label";
+	prayerLabel.textContent = "Oração";
+	const prayer = document.createElement("p");
+	prayer.className = "devotional-page__prayer";
+	prayer.textContent = day.prayer;
+
+	const noteLabel = document.createElement("label");
+	noteLabel.className = "devotional-page__label";
+	noteLabel.htmlFor = "devotional-note";
+	noteLabel.textContent = "Para anotar";
+	const note = document.createElement("textarea");
+	note.id = "devotional-note";
+	note.className = "devotional-page__note";
+	note.rows = 4;
+	note.placeholder = "O que Deus falou com você hoje?";
+	note.value = devotionalState.notes[day.day] ?? "";
+	note.addEventListener("input", () => {
+		if (note.value.trim()) devotionalState.notes[day.day] = note.value;
+		else delete devotionalState.notes[day.day];
+		saveDevotionalState();
+	});
+	const noteHint = document.createElement("p");
+	noteHint.className = "devotional-page__note-hint";
+	noteHint.textContent = "Sua anotação fica neste aparelho e entra no backup.";
+
+	const actions = document.createElement("div");
+	actions.className = "actions devotional-page__actions";
+	const toggle = document.createElement("button");
+	toggle.type = "button";
+	toggle.className = done ? "button button--ghost" : "button";
+	toggle.textContent = done ? "Concluído ✓ · desfazer" : "Marcar como concluído";
+	toggle.setAttribute("aria-pressed", String(done));
+	toggle.addEventListener("click", () => toggleDevotionalDay(day.day));
+	actions.append(toggle);
+	if (day.verse) {
+		const open = document.createElement("button");
+		open.type = "button";
+		open.className = "button button--ghost";
+		open.textContent = "Ver na Bíblia";
+		open.addEventListener("click", () => {
+			void openChapter(day.verse.bookId, day.verse.chapter, day.verse.verse);
+		});
+		actions.append(open);
+	}
+
+	const nav = document.createElement("div");
+	nav.className = "devotional-page__nav";
+	const prev = document.createElement("button");
+	prev.type = "button";
+	prev.className = "button button--ghost";
+	prev.textContent = "‹ Dia anterior";
+	prev.disabled = day.day <= 1;
+	prev.addEventListener("click", () => openDevotionalDay(day.day - 1));
+	const next = document.createElement("button");
+	next.type = "button";
+	next.className = "button button--ghost";
+	next.textContent = "Próximo dia ›";
+	next.disabled = day.day >= 30;
+	next.addEventListener("click", () => openDevotionalDay(day.day + 1));
+	nav.append(prev, next);
+
+	elements.devotionalDay.replaceChildren(
+		back,
+		eyebrow,
+		title,
+		verseCard,
+		reflectionLabel,
+		reflection,
+		prayerLabel,
+		prayer,
+		noteLabel,
+		note,
+		noteHint,
+		actions,
+		nav,
+	);
+}
+
+function toggleDevotionalDay(day) {
+	const done = devotionalState.completed.includes(day);
+	devotionalState.completed = done
+		? devotionalState.completed.filter((item) => item !== day)
+		: [...devotionalState.completed, day].sort((a, b) => a - b);
+	saveDevotionalState();
+	renderDevotional();
+	if (!done) {
+		setMessage(
+			day === 30
+				? "Jornada concluída. Que a luz continue brilhando."
+				: `Dia ${day} concluído. Até amanhã, sem pressa.`,
+		);
+	}
 }
 
 function loadReadingPrefs() {
@@ -1204,6 +1541,7 @@ async function changeTranslation(id) {
 	updateTranslationStatus();
 	// reload data that depends on translation
 	await loadVerse();
+	void loadDevotional();
 	const prevBookId = currentBook?.id;
 	const prevChapter = currentChapter;
 	await loadBooks(prevBookId, prevChapter);
@@ -1990,6 +2328,8 @@ async function init() {
 	renderPlans();
 	void loadStories();
 	renderTodayPlan();
+	loadDevotionalState();
+	void loadDevotional();
 	loadReadingPrefs();
 	loadVoicePrefs();
 	applyVoicePrefs();
@@ -2051,6 +2391,12 @@ async function init() {
 	elements.studiesOpenBible.addEventListener("click", () => showTab("biblia"));
 	elements.todayPlanOpen.addEventListener("click", () => {
 		if (todayPlanContext) void openPlanDay(todayPlanContext.plan, todayPlanContext.index);
+	});
+	elements.todayDevotionalOpen.addEventListener("click", () => {
+		showTab("estudos");
+		const next = devotionalNextDay();
+		if (next !== null) openDevotionalDay(next);
+		else closeDevotionalDay();
 	});
 	elements.storyClose.addEventListener("click", closeStory);
 	elements.storyDialogOpen.addEventListener("click", readActiveStory);

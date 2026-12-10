@@ -332,6 +332,20 @@ export function listBooks(translationId?: unknown) {
 	return getData(translationId).books;
 }
 
+/** Um versículo pelo endereço (livro, capítulo, número), ou undefined. */
+export function getVerse(
+	bookId: string,
+	chapterNumber: number,
+	verseNumber: number,
+	translationId?: unknown,
+): Verse | undefined {
+	const data = getData(translationId);
+	return data.allVerses.find(
+		(verse) =>
+			verse.bookId === bookId && verse.chapter === chapterNumber && verse.verse === verseNumber,
+	);
+}
+
 export function getChapter(bookId: string, chapterNumber: number, translationId?: unknown) {
 	const data = getData(translationId);
 	const book = data.bible.books.find((item) => item.id === bookId);

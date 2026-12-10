@@ -3,6 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { fetchStudies } from "../src/studies.ts";
 import { DAILY_VERSES } from "../src/daily-verses.ts";
 import { BIBLE_STORIES } from "../src/stories.ts";
+import { DEVOTIONAL_DAYS, DEVOTIONAL_PARTS } from "../src/devotional.ts";
 import {
 	getChapter,
 	listBooks,
@@ -84,6 +85,69 @@ it("serve as histórias pela API", async () => {
 	expect(body.stories).toHaveLength(BIBLE_STORIES.length);
 	expect(body.stories[0]!.title).toBeTruthy();
 	expect(body.stories[0]!.art).toContain("<");
+});
+
+it("monta o devocional com 30 dias em 4 partes, sem buracos", () => {
+	expect(DEVOTIONAL_DAYS).toHaveLength(30);
+	expect(DEVOTIONAL_PARTS).toHaveLength(4);
+	expect(DEVOTIONAL_PARTS.map((part) => [part.from, part.to])).toEqual([
+		[1, 8],
+		[9, 15],
+		[16, 23],
+		[24, 30],
+	]);
+	DEVOTIONAL_DAYS.forEach((day, index) => {
+		expect(day.day).toBe(index + 1);
+		const part = DEVOTIONAL_PARTS.find((item) => item.id === day.partId);
+		expect(part, `dia ${day.day}`).toBeTruthy();
+		expect(day.day).toBeGreaterThanOrEqual(part!.from);
+		expect(day.day).toBeLessThanOrEqual(part!.to);
+		expect(day.title.length).toBeGreaterThan(0);
+		expect(day.reflection.length).toBeGreaterThan(120);
+		expect(day.prayer.length).toBeGreaterThan(20);
+	});
+});
+
+it("aponta cada dia do devocional para um versículo que existe, sem repetir", () => {
+	const seen = new Set<string>();
+	for (const day of DEVOTIONAL_DAYS) {
+		const key = `${day.bookId}:${day.chapter}:${day.verse}`;
+		expect(seen.has(key), `duplicado: dia ${day.day} → ${key}`).toBe(false);
+		seen.add(key);
+		const chapter = getChapter(day.bookId, day.chapter);
+		expect(chapter, `dia ${day.day} → ${key}`).toBeTruthy();
+		expect(
+			chapter!.verses.some((verse) => verse.number === day.verse && verse.text.trim()),
+			`dia ${day.day} → ${key}`,
+		).toBe(true);
+	}
+});
+
+it("serve o devocional pela API com o texto do versículo", async () => {
+	const response = await SELF.fetch("https://example.com/api/devotional");
+	expect(response.status).toBe(200);
+	const body = (await response.json()) as {
+		title: string;
+		parts: Array<{ id: string; title: string }>;
+		days: Array<{
+			day: number;
+			title: string;
+			reflection: string;
+			prayer: string;
+			verse: { reference: string; text: string; bookId: string } | null;
+		}>;
+	};
+	expect(body.title).toBe("A Palavra que ilumina o dia");
+	expect(body.parts).toHaveLength(4);
+	expect(body.days).toHaveLength(30);
+	expect(body.days[0]!.verse?.reference).toBe("Salmos 119:105");
+	expect(body.days[0]!.verse?.text).toContain("lâmpada");
+	expect(body.days[29]!.day).toBe(30);
+	for (const day of body.days) {
+		expect(day.verse?.text.length, `dia ${day.day}`).toBeGreaterThan(0);
+		expect(day.reflection.length).toBeGreaterThan(0);
+		expect(day.prayer.length).toBeGreaterThan(0);
+	}
 });
 
 it("importou os 66 livros canônicos, de Gênesis a Apocalipse", () => {
