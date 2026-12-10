@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Aplicação devocional">
+  <title>Aplicação devocional</title>
+  <path d="M32 10 C38 20 42 26 40 32 C39 38 36 41 32 43 C28 41 25 38 24 32 C22 26 26 20 32 10 Z" fill="#D59E44"/>
+  <path d="M32 22 V36 M27 28 H37" stroke="#214C39" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

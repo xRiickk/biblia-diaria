@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Aplicação audio">
+  <title>Aplicação audio</title>
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#214C39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27 24 L41 32 L27 40 Z" fill="#D59E44" stroke="#D59E44" stroke-width="2" stroke-linejoin="round"/>
+</svg>

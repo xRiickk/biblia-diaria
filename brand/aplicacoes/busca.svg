@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Aplicação busca">
+  <title>Aplicação busca</title>
+  <circle cx="28" cy="28" r="13" fill="none" stroke="#214C39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 38 L50 50" fill="none" stroke="#214C39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 28 H34 M28 22 V34" stroke="#D59E44" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

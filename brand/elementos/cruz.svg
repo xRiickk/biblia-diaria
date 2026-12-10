@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 210" width="160" height="210" role="img" aria-label="Elemento cruz">
+  <title>Elemento cruz</title>
+  <rect x="68" y="18" width="24" height="174" rx="12" fill="#214C39"/>
+  <rect x="28" y="66" width="104" height="24" rx="12" fill="#214C39"/>
+  <circle cx="80" cy="78" r="4" fill="#D59E44"/>
+</svg>

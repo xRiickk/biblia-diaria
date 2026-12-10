@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120" role="img" aria-label="Elemento linhas">
+  <title>Elemento linhas</title>
+  <path d="M20 30 H196 M20 60 H154 M20 90 H112" stroke="#214C39" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="202" cy="30" r="7" fill="#D59E44"/>
+</svg>

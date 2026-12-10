@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Elemento arco de luz">
+  <title>Elemento arco de luz</title>
+  <path d="M28 148 C28 58 80 20 120 20 C160 20 212 58 212 148" fill="none" stroke="#D59E44" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="120" cy="20" r="8" fill="#A65230"/>
+</svg>

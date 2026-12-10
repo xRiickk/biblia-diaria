@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="pt-BR">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#fff6f1" />
+		<meta
+			name="description"
+			content="LUME · Bíblia Digital: versículo diário, Bíblia completa, áudio e notas em português."
+		/>
+		<title>LUME · Bíblia Digital</title>
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="icon" href="/icons/icon-192.png" type="image/png" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<link rel="stylesheet" href="/style.css" />
+		<script>
+			(function () {
+				try {
+					var stored = localStorage.getItem("biblia-diaria.theme");
+					if (stored === "dark" || stored === "light") {
+						document.documentElement.dataset.theme = stored;
+					}
+				} catch (e) {
+					// Tema padrão: light
+				}
+			})();
+		</script>
+	</head>
+	<body>
+		<main class="app">
+			<header class="header">
+				<div class="brand">
+					<img src="/icons/icon-192.png" alt="" class="brand__icon" />
+					<div class="brand__text">
+						<h1>LUME</h1>
+						<p>Bíblia Digital</p>
+					</div>
+				</div>
+				<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Alternar tema">
+					<svg viewBox="0 0 24 24" id="theme-icon-sun" style="display: none">
+						<circle cx="12" cy="12" r="5" />
+						<line x1="12" y1="1" x2="12" y2="3" />
+						<line x1="12" y1="21" x2="12" y2="23" />
+						<line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+						<line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+						<line x1="1" y1="12" x2="3" y2="12" />
+						<line x1="21" y1="12" x2="23" y2="12" />
+						<line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+						<line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+					</svg>
+					<svg viewBox="0 0 24 24" id="theme-icon-moon">
+						<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79" />
+					</svg>
+				</button>
+				<p class="brand__claim">A Palavra todo dia, no seu bolso.</p>
+			</header>
+
+			<div class="panels">
+				<section class="panel" role="tabpanel" data-panel="hoje">
+					<section class="card verse" aria-live="polite">
+						<div class="verse__top">
+							<p class="verse__date" id="date">Carregando…</p>
+							<span class="streak" id="streak" hidden></span>
+						</div>
+						<blockquote class="verse__text" id="verse-text"></blockquote>
+						<p class="verse__reference" id="verse-reference"></p>
+						<p class="verse__position" id="verse-position"></p>
+						<div class="actions">
+							<button class="button" id="listen" type="button" hidden>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path d="M11 5 6 9H3v6h3l5 4z" />
+									<path d="M15.5 8.5a5 5 0 0 1 0 7" />
+									<path d="M18.5 5.5a9 9 0 0 1 0 13" />
+								</svg>
+								<span id="listen-label">Ouvir</span>
+							</button>
+							<button class="button button--ghost" id="annotate-verse" type="button" hidden>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path d="M4 20h4L20 8l-4-4L4 16z" />
+									<path d="M13.5 6.5l4 4" />
+								</svg>
+								<span>Anotar</span>
+							</button>
+							<button class="button button--ghost" id="open-verse" type="button" hidden>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path d="M4 6a3 3 0 0 1 3-3h13v15H7a3 3 0 0 0-3 3z" />
+									<path d="M4 21a3 3 0 0 1 3-3h13v3H7a3 3 0 0 1-3-3z" />
+								</svg>
+								<span>Ver na Bíblia</span>
+							</button>
+							<button
+								class="button button--ghost"
+								id="share"
+								type="button"
+								aria-label="Compartilhar versículo"
+								hidden
+							>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<circle cx="18" cy="5" r="2.5" />
+									<circle cx="6" cy="12" r="2.5" />
+									<circle cx="18" cy="19" r="2.5" />
+									<path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" />
+								</svg>
+								<span>Compartilhar</span>
+							</button>
+						</div>
+					</section>
+
+					<section class="card plan-today" id="today-plan" hidden>
+						<p class="plan-today__eyebrow">Seu plano de leitura</p>
+						<h2 id="today-plan-title"></h2>
+						<p class="plan-today__next" id="today-plan-next"></p>
+						<div class="plan-today__progress" aria-hidden="true">
+							<span id="today-plan-bar"></span>
+						</div>
+						<p class="plan-today__meta" id="today-plan-meta"></p>
+						<button class="button" id="today-plan-open" type="button"></button>
+					</section>
+
+					<section class="card today">
+						<h2>Capítulo de hoje</h2>
+						<p class="today__reference" id="today-reference"></p>
+						<p class="today__hint">
+							Leia o capítulo que contém o versículo de hoje, com navegação e anotações por
+							versículo.
+						</p>
+						<button class="button" id="open-daily-chapter" type="button" hidden>
+							Abrir capítulo
+						</button>
+					</section>
+
+					<section class="card week" id="week" hidden>
+						<h2>Versículos da semana</h2>
+						<p class="week__hint">Os últimos dias, um por dia.</p>
+						<div class="week__list" id="week-list"></div>
+					</section>
+				</section>
+
+				<section class="panel" role="tabpanel" data-panel="biblia" hidden>
+					<section class="card reader" id="reader">
+						<div class="reader__head">
+							<h2>Ler a Bíblia</h2>
+							<span class="reader__translation" id="translation"></span>
+						</div>
+						<form class="search" id="bible-search" role="search">
+							<input
+								class="search__input"
+								id="bible-query"
+								type="search"
+								placeholder="Buscar palavra ou referência…"
+								aria-label="Buscar na Bíblia"
+								autocomplete="off"
+							/>
+							<button class="button search__button" type="submit">Buscar</button>
+						</form>
+						<div class="search__results" id="search-results" aria-live="polite" hidden></div>
+						<div class="reader__controls">
+							<label>
+								<span>Livro</span>
+								<select id="book" aria-label="Livro"></select>
+							</label>
+							<label>
+								<span>Capítulo</span>
+								<select id="chapter" aria-label="Capítulo"></select>
+							</label>
+						</div>
+						<div class="reader__nav">
+							<button class="button button--ghost" id="prev-chapter" type="button">
+								‹ Anterior
+							</button>
+							<button class="button button--ghost" id="next-chapter" type="button">
+								Próximo ›
+							</button>
+							<button
+								class="button button--ghost"
+								id="focus-mode"
+								type="button"
+								aria-label="Alternar modo foco"
+								title="Modo foco"
+							>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path
+										d="M17 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2z"
+									/>
+									<path d="M22 9V4a2 2 0 0 0-2-2h-9" />
+								</svg>
+							</button>
+						</div>
+						<div class="reader__text" id="chapter-text" aria-live="polite">Carregando…</div>
+					</section>
+				</section>
+
+				<section class="panel" role="tabpanel" data-panel="estudos" hidden>
+					<section class="card stories" id="stories">
+						<div class="stories__head">
+							<span class="stories__badge" aria-hidden="true">
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									focusable="false"
+								>
+									<path d="M4 6a3 3 0 0 1 3-3h12v15H7a3 3 0 0 0-3 3z" />
+									<path d="M4 21a3 3 0 0 1 3-3h12v3H7a3 3 0 0 1-3-3z" />
+								</svg>
+							</span>
+							<h2>Histórias da Bíblia</h2>
+						</div>
+						<p class="stories__hint">As passagens mais conhecidas, para ler em poucos minutos.</p>
+						<div class="stories__rail" id="stories-list" aria-live="polite">Carregando…</div>
+					</section>
+
+					<section class="card plans" id="plans">
+						<div class="plans__head">
+							<h2>Planos de leitura</h2>
+							<span class="plans__count" id="plans-count"></span>
+						</div>
+						<p class="plans__hint">
+							Sete dias, um capítulo por dia. O progresso fica neste aparelho.
+						</p>
+						<div class="plans__list" id="plans-list"></div>
+					</section>
+
+					<section class="card studies" id="studies">
+						<h2>Estudos sobre este capítulo</h2>
+						<p class="studies__hint" id="studies-context"></p>
+						<p class="studies__hint">Comentários públicos em português, de outros leitores.</p>
+						<div class="studies__list" id="studies-list" aria-live="polite">Carregando…</div>
+						<p class="studies__credit" id="studies-credit"></p>
+						<button class="button button--ghost" id="studies-open-bible" type="button">
+							Escolher outro capítulo
+						</button>
+					</section>
+				</section>
+
+				<section class="panel" role="tabpanel" data-panel="notas" hidden>
+					<section class="card notes" id="notes">
+						<div class="notes__head">
+							<h2>Minhas anotações</h2>
+							<span class="notes__count" id="notes-count"></span>
+						</div>
+						<p class="notes__hint">Suas notas ficam somente neste aparelho.</p>
+
+						<div class="notes__editor" id="note-editor" hidden>
+							<p class="notes__reference" id="note-reference"></p>
+							<textarea
+								id="note-text"
+								rows="5"
+								placeholder="Escreva aqui o que você aprendeu…"
+							></textarea>
+							<div class="actions">
+								<button class="button" id="save-note" type="button">Salvar nota</button>
+								<button class="button button--ghost" id="cancel-note" type="button">
+									Cancelar
+								</button>
+								<button class="button button--danger" id="delete-note" type="button" hidden>
+									Excluir
+								</button>
+							</div>
+						</div>
+
+						<input
+							class="notes__search"
+							type="search"
+							id="note-search"
+							placeholder="Buscar nas anotações…"
+							aria-label="Buscar nas anotações"
+						/>
+						<div class="notes__list" id="notes-list" aria-live="polite"></div>
+					</section>
+				</section>
+
+				<section class="panel" role="tabpanel" data-panel="ajustes" hidden>
+					<section class="card settings">
+						<h2>Voz do versículo</h2>
+						<p class="settings__hint">
+							Escolha como o botão <strong>🔊 Ouvir</strong> lê o versículo do dia.
+						</p>
+						<label class="settings__field">
+							<span>Origem</span>
+							<select id="voice-source">
+								<option value="local">Voz do celular (grátis)</option>
+								<option value="online">Voz online (mais natural)</option>
+							</select>
+						</label>
+						<label class="settings__field" id="local-voice-field">
+							<span>Voz instalada no aparelho</span>
+							<select id="local-voice">
+								<option value="">Automática (pt-BR)</option>
+							</select>
+						</label>
+						<div class="settings__field" id="online-voice-field" hidden>
+							<label for="online-voice">Voz online</label>
+							<select id="online-voice">
+								<option value="matilda">Matilda · clara</option>
+							</select>
+						</div>
+						<label class="settings__field">
+							<span>Velocidade: <output id="rate-value">0,95×</output></span>
+							<input id="speech-rate" type="range" min="0.8" max="1.2" step="0.05" value="0.95" />
+						</label>
+						<p class="settings__note" id="voice-status"></p>
+					</section>
+
+					<section class="card settings">
+						<h2>Leitura</h2>
+						<p class="settings__hint">Escolha a tradução e o tamanho do texto para a leitura.</p>
+						<label class="settings__field">
+							<span>Tradução da Bíblia</span>
+							<select id="translation-select">
+								<option value="bsl">BSL — Bíblia Portuguesa Mundial</option>
+							</select>
+						</label>
+						<p class="settings__note" id="translation-status"></p>
+						<div class="font-size" id="font-size" role="group" aria-label="Tamanho do texto">
+							<button class="font-size__button" type="button" data-size="0.9" aria-pressed="false">
+								A−
+							</button>
+							<button class="font-size__button" type="button" data-size="1" aria-pressed="true">
+								A
+							</button>
+							<button class="font-size__button" type="button" data-size="1.15" aria-pressed="false">
+								A+
+							</button>
+							<button class="font-size__button" type="button" data-size="1.3" aria-pressed="false">
+								A++
+							</button>
+						</div>
+					</section>
+
+					<section class="card settings">
+						<h2>Notificações</h2>
+						<p class="settings__hint">
+							Receba um versículo novo todos os dias às <strong>8h</strong> (horário de Brasília).
+						</p>
+						<p class="status" id="status">Verificando…</p>
+						<div class="actions">
+							<button class="button" id="enable" type="button">Ativar notificações</button>
+							<button class="button button--ghost" id="disable" type="button" hidden>
+								Desativar
+							</button>
+							<button class="button button--ghost" id="install" type="button" hidden>
+								Instalar app
+							</button>
+						</div>
+						<p class="settings__note" id="message" role="status"></p>
+					</section>
+
+					<section class="card settings">
+						<h2>Backup e restauração</h2>
+						<p class="settings__hint">
+							Exporte seus dados (notas, favoritos, progresso, histórico, preferências) ou restaure
+							um backup anterior.
+						</p>
+						<div class="actions">
+							<button class="button" id="export-data" type="button">Exportar backup</button>
+							<button class="button button--ghost" id="import-data" type="button">
+								Importar backup
+							</button>
+						</div>
+						<input type="file" id="import-file" accept=".json" hidden />
+						<p class="settings__note" id="backup-message" role="status"></p>
+					</section>
+
+					<section class="card settings">
+						<h2>Meta de leitura</h2>
+						<p class="settings__hint">
+							Defina uma meta diária de capítulos e acompanhe sua sequência.
+						</p>
+						<label class="settings__field">
+							<input type="checkbox" id="goal-enable" />
+							<span>Ativar meta diária</span>
+						</label>
+						<label class="settings__field">
+							<span>Capítulos por dia</span>
+							<input type="number" id="goal-chapters" min="1" max="10" value="1" />
+						</label>
+						<div class="goal-streak">
+							<span>Sequência atual: <strong id="goal-streak">0</strong> dias</span>
+						</div>
+						<p class="settings__note" id="goal-message" role="status"></p>
+					</section>
+
+					<section class="card settings">
+						<h2>Estatísticas pessoais</h2>
+						<p class="settings__hint">Acompanhe seu progresso de leitura.</p>
+						<div class="stats-grid">
+							<div class="stat-card">
+								<span class="stat-value" id="stat-chapters">0</span>
+								<span class="stat-label">Capítulos lidos</span>
+							</div>
+							<div class="stat-card">
+								<span class="stat-value" id="stat-verses">0</span>
+								<span class="stat-label">Versículos lidos</span>
+							</div>
+							<div class="stat-card">
+								<span class="stat-value" id="stat-time">0</span>
+								<span class="stat-label">Minutos de leitura</span>
+							</div>
+							<div class="stat-card">
+								<span class="stat-value" id="stat-books">0</span>
+								<span class="stat-label">Livros concluídos</span>
+							</div>
+						</div>
+						<div class="stats-detail">
+							<div class="stat-detail-item">
+								<span class="stat-detail-label">Livro mais lido:</span>
+								<span class="stat-detail-value" id="stat-fav-book">—</span>
+							</div>
+							<div class="stat-detail-item">
+								<span class="stat-detail-label">Capítulo favorito:</span>
+								<span class="stat-detail-value" id="stat-fav-chapter">—</span>
+							</div>
+						</div>
+						<p class="settings__note" id="stats-message" role="status"></p>
+					</section>
+
+					<section class="card about">
+						<img class="about__logo" src="/brand/logo-vertical.svg" alt="LUME · Bíblia Digital" />
+						<p class="about__claim">Luz para todos os dias.</p>
+						<p class="settings__note">
+							Versículo diário, Bíblia completa, áudio e notas. Suas anotações ficam somente neste
+							aparelho.
+						</p>
+					</section>
+				</section>
+			</div>
+
+			<footer>
+				<p><strong>LUME</strong> · Bíblia Digital — luz para todos os dias.</p>
+			</footer>
+		</main>
+
+		<p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+		<nav class="tabbar" aria-label="Navegação principal">
+			<div class="tabbar__inner" role="tablist">
+				<button
+					class="tab tab--active"
+					type="button"
+					role="tab"
+					data-tab="hoje"
+					aria-selected="true"
+				>
+					<svg
+						class="tab__icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<circle cx="12" cy="12" r="4.1" />
+						<path
+							d="M12 2.4v2.4M12 19.2v2.4M2.4 12h2.4M19.2 12h2.4M5.25 5.25l1.7 1.7M17.05 17.05l1.7 1.7M18.75 5.25l-1.7 1.7M6.95 17.05l-1.7 1.7"
+						/>
+					</svg>
+					<span>Hoje</span>
+				</button>
+				<button class="tab" type="button" role="tab" data-tab="biblia" aria-selected="false">
+					<svg
+						class="tab__icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path
+							d="M12 6.9C9.6 5.2 6.3 4.7 3.2 5.6v12.6c3.1-.9 6.4-.4 8.8 1.3 2.4-1.7 5.7-2.2 8.8-1.3V5.6C17.7 4.7 14.4 5.2 12 6.9Z"
+						/>
+						<path class="tab__gold" d="M12 6.9v12.6" />
+					</svg>
+					<span>Bíblia</span>
+				</button>
+				<button class="tab" type="button" role="tab" data-tab="estudos" aria-selected="false">
+					<svg
+						class="tab__icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path
+							d="M15 14.3c.2-.9.7-1.6 1.4-2.3 1-.9 1.6-2.2 1.6-3.6a6 6 0 0 0-12 0c0 1.4.6 2.7 1.6 3.6.7.7 1.2 1.4 1.4 2.3"
+						/>
+						<path class="tab__gold" d="M9.2 17.7h5.6M10.1 20.2h3.8" />
+					</svg>
+					<span>Estudos</span>
+				</button>
+				<button class="tab" type="button" role="tab" data-tab="notas" aria-selected="false">
+					<svg
+						class="tab__icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path d="M6 3.6h7.2L17 7.2v12.6H6Z" />
+						<path d="M13.2 3.6v3.6H17" />
+						<path class="tab__gold" d="M9 10.4h4.4M9 13.2h3" />
+						<path
+							class="tab__gold"
+							d="M19.9 10.1a1.4 1.4 0 0 0-2-2l-6.4 6.4-.6 2.6 2.6-.6 6.4-6.4Z"
+						/>
+					</svg>
+					<span>Notas</span>
+				</button>
+				<button class="tab" type="button" role="tab" data-tab="ajustes" aria-selected="false">
+					<svg
+						class="tab__icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path
+							d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+						/>
+						<circle class="tab__gold" cx="12" cy="12" r="3" />
+					</svg>
+					<span>Ajustes</span>
+				</button>
+			</div>
+		</nav>
+
+		<dialog class="story-dialog" id="story-dialog" aria-labelledby="story-dialog-title">
+			<button class="story-dialog__close" id="story-close" type="button" aria-label="Fechar">
+				×
+			</button>
+			<div class="story-dialog__art" id="story-dialog-art"></div>
+			<p class="story-dialog__ref" id="story-dialog-ref"></p>
+			<h2 id="story-dialog-title"></h2>
+			<p class="story-dialog__text" id="story-dialog-text"></p>
+			<div class="actions">
+				<button class="button" id="story-dialog-open" type="button">Ler na Bíblia</button>
+			</div>
+		</dialog>
+
+		<script type="module" src="/app.js"></script>
+	</body>
+</html>

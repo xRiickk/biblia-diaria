@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160" width="220" height="160" role="img" aria-label="Elemento páginas">
+  <title>Elemento páginas</title>
+  <path d="M110 42 C86 28 54 24 24 32 V132 C56 124 86 128 110 144 Z" fill="#FFF6F1" stroke="#214C39" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M110 42 C134 28 166 24 196 32 V132 C164 124 134 128 110 144 Z" fill="#FFF6F1" stroke="#214C39" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M110 44 V144" stroke="#D59E44" stroke-width="6" stroke-linecap="round"/>
+  <path d="M44 54 C66 50 86 54 100 64 M44 76 C66 72 86 76 100 86 M120 64 C134 54 154 50 176 54 M120 86 C134 76 154 72 176 76" fill="none" stroke="#7B8E61" stroke-width="5" stroke-linecap="round"/>
+</svg>

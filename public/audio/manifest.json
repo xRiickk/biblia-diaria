@@ -1,0 +1,91 @@
+{
+	"voice": "matilda",
+	"voiceId": "XrExE9yKIg1WjnnlVkGX",
+	"model": "eleven_multilingual_v2",
+	"generatedAt": "2026-11-30T01:26:30Z",
+	"dates": [
+		"2026-11-30",
+		"2026-12-01",
+		"2026-12-02",
+		"2026-12-03",
+		"2026-12-04",
+		"2026-12-05",
+		"2026-12-06",
+		"2026-12-07",
+		"2026-12-08"
+	],
+	"files": [
+		{
+			"date": "2026-11-30",
+			"file": "2026-11-30.mp3",
+			"reference": "Ezequiel 16:25",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 25
+		},
+		{
+			"date": "2026-12-01",
+			"file": "2026-12-01.mp3",
+			"reference": "Ezequiel 16:26",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 26
+		},
+		{
+			"date": "2026-12-02",
+			"file": "2026-12-02.mp3",
+			"reference": "Ezequiel 16:27",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 27
+		},
+		{
+			"date": "2026-12-03",
+			"file": "2026-12-03.mp3",
+			"reference": "Ezequiel 16:28",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 28
+		},
+		{
+			"date": "2026-12-04",
+			"file": "2026-12-04.mp3",
+			"reference": "Ezequiel 16:29",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 29
+		},
+		{
+			"date": "2026-12-05",
+			"file": "2026-12-05.mp3",
+			"reference": "Ezequiel 16:30",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 30
+		},
+		{
+			"date": "2026-12-06",
+			"file": "2026-12-06.mp3",
+			"reference": "Ezequiel 16:31",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 31
+		},
+		{
+			"date": "2026-12-07",
+			"file": "2026-12-07.mp3",
+			"reference": "Ezequiel 16:32",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 32
+		},
+		{
+			"date": "2026-12-08",
+			"file": "2026-12-08.mp3",
+			"reference": "Ezequiel 16:33",
+			"bookId": "EZK",
+			"chapter": 16,
+			"verse": 33
+		}
+	]
+}
