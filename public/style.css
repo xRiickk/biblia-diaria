@@ -1,17 +1,17 @@
 :root {
 	color-scheme: light;
-	--bg: #fff6f1;
-	--bg-2: #fdf8f2;
-	--bg-end: #fbf3ea;
-	--card: #ffffff;
-	--field: #fffcf7;
-	--text: #1f4a36;
+	--bg: #faf3e6;
+	--bg-2: #f6ecd9;
+	--bg-end: #f1e5cc;
+	--card: #fffaf0;
+	--field: #fff6e6;
+	--text: #1e4633;
 	--muted: #5f7354;
 	--accent: #a65230;
 	--accent-deep: #8b3f22;
 	--gold: #d59e44;
 	--sage: #7b8e61;
-	--sand: #e8d6c2;
+	--sand: #ead9bd;
 	--accent-rgb: 166, 82, 48;
 	--sage-rgb: 123, 142, 97;
 	--line: rgba(33, 76, 57, 0.12);
@@ -326,6 +326,56 @@ body {
 	box-shadow: none;
 }
 
+/* LUME book style (light theme preview): warm cream page, cream verse card
+   with gold border and deep-green text, terracotta labels — matching the
+   devotional book Bianca sent. Dark theme keeps the deep-green hero. */
+:root:not([data-theme="dark"]) .verse {
+	color: var(--text);
+	background:
+		radial-gradient(circle at 88% -10%, rgba(213, 158, 68, 0.22), transparent 46%),
+		linear-gradient(160deg, #fffaf0 0%, #f8eeda 100%);
+	border-color: rgba(213, 158, 68, 0.7);
+	box-shadow:
+		0 24px 48px -24px rgba(30, 70, 51, 0.35),
+		inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+:root:not([data-theme="dark"]) .verse::before {
+	color: rgba(213, 158, 68, 0.25);
+}
+:root:not([data-theme="dark"]) .verse__date {
+	color: var(--accent);
+}
+:root:not([data-theme="dark"]) .verse__text {
+	color: var(--text);
+}
+:root:not([data-theme="dark"]) .verse__reference {
+	color: var(--accent-deep);
+}
+:root:not([data-theme="dark"]) .verse__position {
+	color: var(--muted);
+}
+:root:not([data-theme="dark"]) .streak {
+	border-color: rgba(213, 158, 68, 0.65);
+	background: rgba(166, 82, 48, 0.08);
+	color: var(--accent-deep);
+}
+:root:not([data-theme="dark"]) .verse .actions {
+	border-top-color: rgba(166, 82, 48, 0.2);
+}
+:root:not([data-theme="dark"]) .verse .button--ghost {
+	border-color: rgba(30, 70, 51, 0.28);
+	background: rgba(255, 250, 240, 0.65);
+	color: var(--text);
+}
+:root:not([data-theme="dark"]) .verse .button--ghost:hover {
+	background: rgba(213, 158, 68, 0.16);
+}
+:root:not([data-theme="dark"]) .card h2 {
+	padding-bottom: 8px;
+	margin-bottom: 12px;
+	border-bottom: 1px solid rgba(213, 158, 68, 0.4);
+}
+
 .today h2 {
 	margin: 0;
 	font-size: 1.1rem;
@@ -354,7 +404,7 @@ body {
 	color: var(--accent);
 	font-size: 0.72rem;
 	font-weight: 700;
-	letter-spacing: 0.12em;
+	letter-spacing: 0.18em;
 	text-transform: uppercase;
 }
 
