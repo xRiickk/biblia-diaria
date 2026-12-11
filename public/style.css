@@ -1049,6 +1049,14 @@ body.focus-mode .chapter-audio {
 	font-weight: 600;
 }
 
+.plan__meta {
+	margin: 3px 0 0;
+	color: var(--accent);
+	font-size: 0.76rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
 .plan__desc {
 	margin: 5px 0 10px;
 	color: var(--muted);
@@ -1076,6 +1084,22 @@ body.focus-mode .chapter-audio {
 .plan__dot--current {
 	background: var(--gold);
 	box-shadow: 0 0 0 3px rgba(213, 158, 68, 0.2);
+}
+
+.plan__progress {
+	height: 7px;
+	margin-bottom: 12px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: rgba(33, 76, 57, 0.14);
+}
+
+.plan__progress span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--sage);
+	transition: width 240ms ease;
 }
 
 .plan .actions .button {

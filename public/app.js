@@ -24,79 +24,12 @@ const DEVOTIONAL_KEY = "biblia-diaria.devotional.v1";
 const LAST_READING_KEY = "biblia-diaria.last-reading.v1";
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 
-/** Planos fixos: um capítulo por dia, sem conteúdo de terceiros. */
-const READING_PLANS = [
-	{
-		id: "panorama",
-		title: "Panorama da Bíblia",
-		description: "Sete capítulos para atravessar a história bíblica.",
-		days: [
-			{ bookId: "GEN", chapter: 1, title: "A criação" },
-			{ bookId: "EXO", chapter: 20, title: "Os Dez Mandamentos" },
-			{ bookId: "PSA", chapter: 23, title: "O Senhor é meu pastor" },
-			{ bookId: "ISA", chapter: 53, title: "O servo sofredor" },
-			{ bookId: "MAT", chapter: 5, title: "O Sermão do Monte" },
-			{ bookId: "JHN", chapter: 1, title: "O Verbo se fez carne" },
-			{ bookId: "ROM", chapter: 8, title: "Vida no Espírito" },
-		],
-	},
-	{
-		id: "salmos",
-		title: "Salmos de confiança",
-		description: "Uma semana de oração com os Salmos.",
-		days: [
-			{ bookId: "PSA", chapter: 23, title: "O bom pastor" },
-			{ bookId: "PSA", chapter: 27, title: "O Senhor é minha luz" },
-			{ bookId: "PSA", chapter: 34, title: "Provei e vi" },
-			{ bookId: "PSA", chapter: 46, title: "Deus é nosso refúgio" },
-			{ bookId: "PSA", chapter: 62, title: "Somente em Deus" },
-			{ bookId: "PSA", chapter: 91, title: "À sombra do Altíssimo" },
-			{ bookId: "PSA", chapter: 121, title: "O guarda de Israel" },
-		],
-	},
-	{
-		id: "jesus",
-		title: "Vida de Jesus",
-		description: "Sete cenas do Evangelho de Lucas.",
-		days: [
-			{ bookId: "LUK", chapter: 2, title: "O nascimento" },
-			{ bookId: "LUK", chapter: 4, title: "Tentação e missão" },
-			{ bookId: "LUK", chapter: 6, title: "O Sermão da planície" },
-			{ bookId: "LUK", chapter: 8, title: "A tempestade e a fé" },
-			{ bookId: "LUK", chapter: 15, title: "O filho pródigo" },
-			{ bookId: "LUK", chapter: 19, title: "Zaqueu" },
-			{ bookId: "LUK", chapter: 24, title: "A ressurreição" },
-		],
-	},
-	{
-		id: "sabedoria",
-		title: "Sabedoria para o dia",
-		description: "Provérbios para decisões e convivência.",
-		days: [
-			{ bookId: "PRO", chapter: 1, title: "O valor da sabedoria" },
-			{ bookId: "PRO", chapter: 3, title: "Confie no Senhor" },
-			{ bookId: "PRO", chapter: 8, title: "A sabedoria clama" },
-			{ bookId: "PRO", chapter: 10, title: "O justo e o ímpio" },
-			{ bookId: "PRO", chapter: 15, title: "A resposta branda" },
-			{ bookId: "PRO", chapter: 16, title: "Planos e propósito" },
-			{ bookId: "PRO", chapter: 22, title: "Boa reputação" },
-		],
-	},
-	{
-		id: "paulo",
-		title: "Cartas de Paulo",
-		description: "Fé, amor e vida prática nas cartas.",
-		days: [
-			{ bookId: "ROM", chapter: 8, title: "Vida no Espírito" },
-			{ bookId: "ROM", chapter: 12, title: "Um corpo, muitos membros" },
-			{ bookId: "1CO", chapter: 13, title: "O amor" },
-			{ bookId: "GAL", chapter: 5, title: "Liberdade e fruto" },
-			{ bookId: "EPH", chapter: 6, title: "A armadura de Deus" },
-			{ bookId: "PHP", chapter: 4, title: "Alegria e contentamento" },
-			{ bookId: "COL", chapter: 3, title: "A vida nova" },
-		],
-	},
-];
+/**
+ * Planos de leitura vêm de /api/plans (gerados no servidor a partir da
+ * estrutura da Bíblia) e ficam no cache offline do service worker.
+ * Cada dia tem uma ou mais leituras (livro + capítulo).
+ */
+let readingPlans = [];
 
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
 	timeZone: SAO_PAULO_TIME_ZONE,
@@ -415,8 +348,10 @@ function importBackup(file) {
 			if (data.lastReading && typeof data.lastReading === "object")
 				lastReading = normalizeLastReading(data.lastReading);
 			if (Array.isArray(data.markers)) markers = data.markers;
-			if (data.planProgress && typeof data.planProgress === "object")
+			if (data.planProgress && typeof data.planProgress === "object") {
 				planProgress = data.planProgress;
+				normalizePlanProgress();
+			}
 			if (data.devotional && typeof data.devotional === "object")
 				devotionalState = normalizeDevotionalState(data.devotional);
 			if (typeof data.readingScale === "number") readingScale = data.readingScale;
@@ -538,31 +473,39 @@ function renderStreak() {
 	elements.streak.title = `${streak.count} ${streak.count === 1 ? "dia seguido" : "dias seguidos"} de leitura`;
 }
 
+/** Progresso bruto (localStorage/backup); normalizado quando os planos chegam. */
 function loadPlanProgress() {
 	planProgress = {};
 	try {
 		const stored = JSON.parse(localStorage.getItem(PLANS_KEY) ?? "{}");
-		if (!stored || typeof stored !== "object") return;
-		for (const plan of READING_PLANS) {
-			const entry = stored[plan.id];
-			if (!entry || typeof entry !== "object") continue;
-			const completed = Array.isArray(entry.completed)
-				? [
-						...new Set(
-							entry.completed.filter(
-								(index) => Number.isInteger(index) && index >= 0 && index < plan.days.length,
-							),
-						),
-					]
-				: [];
-			planProgress[plan.id] = {
-				completed,
-				startedAt: typeof entry.startedAt === "string" ? entry.startedAt : "",
-			};
-		}
+		if (stored && typeof stored === "object") planProgress = stored;
 	} catch {
 		planProgress = {};
 	}
+}
+
+/** Descarta índices inválidos sem tocar no progresso válido já salvo. */
+function normalizePlanProgress() {
+	if (!readingPlans.length) return;
+	const normalized = {};
+	for (const plan of readingPlans) {
+		const entry = planProgress[plan.id];
+		if (!entry || typeof entry !== "object") continue;
+		const completed = Array.isArray(entry.completed)
+			? [
+					...new Set(
+						entry.completed.filter(
+							(index) => Number.isInteger(index) && index >= 0 && index < plan.days.length,
+						),
+					),
+				]
+			: [];
+		normalized[plan.id] = {
+			completed,
+			startedAt: typeof entry.startedAt === "string" ? entry.startedAt : "",
+		};
+	}
+	planProgress = normalized;
 }
 
 function savePlanProgress() {
@@ -571,6 +514,36 @@ function savePlanProgress() {
 	} catch {
 		setMessage("Não foi possível salvar o progresso do plano.");
 	}
+}
+
+async function loadPlans() {
+	try {
+		const response = await fetch("/api/plans");
+		if (!response.ok) throw new Error("Planos indisponíveis.");
+		const data = await response.json();
+		readingPlans = (Array.isArray(data.plans) ? data.plans : []).filter(
+			(plan) =>
+				plan &&
+				typeof plan.id === "string" &&
+				Array.isArray(plan.days) &&
+				plan.days.length &&
+				plan.days.every(
+					(day) =>
+						day &&
+						Array.isArray(day.readings) &&
+						day.readings.length &&
+						day.readings.every(
+							(reading) =>
+								reading && typeof reading.bookId === "string" && Number.isInteger(reading.chapter),
+						),
+				),
+		);
+	} catch {
+		readingPlans = [];
+	}
+	normalizePlanProgress();
+	renderPlans();
+	renderTodayPlan();
 }
 
 function planNextIndex(plan) {
@@ -586,8 +559,44 @@ function bookName(bookId) {
 	return books.find((book) => book.id === bookId)?.name ?? bookId;
 }
 
+/**
+ * "Mateus 1–3", "Mateus 28 · Marcos 1–2" ou, para leituras espaçadas,
+ * "Salmos 1, 31, 61, 91, 121 · Provérbios 1".
+ */
+function planReadingsLabel(readings) {
+	const groups = [];
+	for (const reading of readings) {
+		const last = groups[groups.length - 1];
+		if (last && last.bookId === reading.bookId) last.chapters.push(reading.chapter);
+		else groups.push({ bookId: reading.bookId, chapters: [reading.chapter] });
+	}
+	return groups
+		.map((group) => {
+			const chapters = group.chapters;
+			const consecutive = chapters.every(
+				(chapter, index) => index === 0 || chapter === chapters[index - 1] + 1,
+			);
+			const range =
+				chapters.length > 1 && consecutive
+					? `${chapters[0]}–${chapters[chapters.length - 1]}`
+					: chapters.join(", ");
+			return `${bookName(group.bookId)} ${range}`;
+		})
+		.join(" · ");
+}
+
+function planDayLabel(day) {
+	const readings = planReadingsLabel(day.readings);
+	return day.title ? `${day.title} · ${readings}` : readings;
+}
+
 function renderPlans() {
-	const cards = READING_PLANS.map((plan) => {
+	if (!readingPlans.length) {
+		elements.plansList.textContent = "Carregando planos…";
+		elements.plansCount.textContent = "";
+		return;
+	}
+	const cards = readingPlans.map((plan) => {
 		const state = planProgress[plan.id];
 		const completed = state?.completed ?? [];
 		const next = planNextIndex(plan);
@@ -606,20 +615,35 @@ function renderPlans() {
 		count.textContent = `${completed.length}/${plan.days.length}`;
 		head.append(title, count);
 
+		const meta = document.createElement("p");
+		meta.className = "plan__meta";
+		meta.textContent = plan.meta || `${plan.days.length} dias`;
+
 		const description = document.createElement("p");
 		description.className = "plan__desc";
 		description.textContent = plan.description;
 
-		const dots = document.createElement("div");
-		dots.className = "plan__dots";
-		dots.setAttribute("aria-hidden", "true");
-		plan.days.forEach((_, index) => {
-			const dot = document.createElement("span");
-			dot.className = "plan__dot";
-			if (completed.includes(index)) dot.classList.add("plan__dot--done");
-			else if (state && index === next) dot.classList.add("plan__dot--current");
-			dots.append(dot);
-		});
+		// Planos curtos mostram pontinhos; os longos, uma barra de progresso.
+		let progress;
+		if (plan.days.length <= 14) {
+			progress = document.createElement("div");
+			progress.className = "plan__dots";
+			progress.setAttribute("aria-hidden", "true");
+			plan.days.forEach((_, index) => {
+				const dot = document.createElement("span");
+				dot.className = "plan__dot";
+				if (completed.includes(index)) dot.classList.add("plan__dot--done");
+				else if (state && index === next) dot.classList.add("plan__dot--current");
+				progress.append(dot);
+			});
+		} else {
+			progress = document.createElement("div");
+			progress.className = "plan__progress";
+			progress.setAttribute("aria-hidden", "true");
+			const bar = document.createElement("span");
+			bar.style.width = `${(completed.length / plan.days.length) * 100}%`;
+			progress.append(bar);
+		}
 
 		const actions = document.createElement("div");
 		actions.className = "actions";
@@ -654,7 +678,7 @@ function renderPlans() {
 			check.className = "plan__day-check";
 			check.textContent = completed.includes(index) ? "✓" : String(index + 1);
 			const label = document.createElement("span");
-			label.textContent = `${day.title} · ${bookName(day.bookId)} ${day.chapter}`;
+			label.textContent = planDayLabel(day);
 			button.append(check, label);
 			button.addEventListener("click", () => void openPlanDay(plan, index));
 			item.append(button);
@@ -662,12 +686,12 @@ function renderPlans() {
 		});
 		details.append(summary, list);
 
-		card.append(head, description, dots, actions, details);
+		card.append(head, meta, description, progress, actions, details);
 		return card;
 	});
 
 	elements.plansList.replaceChildren(...cards);
-	const active = READING_PLANS.filter(
+	const active = readingPlans.filter(
 		(plan) => planProgress[plan.id] && planNextIndex(plan) >= 0,
 	).length;
 	elements.plansCount.textContent = active ? `${active} em andamento` : "";
@@ -771,25 +795,27 @@ function resetPlan(plan) {
 
 async function openPlanDay(plan, index) {
 	const day = plan.days[index];
-	if (!day) return;
+	if (!day || !day.readings.length) return;
 	const state = planProgress[plan.id] ?? { completed: [], startedAt: "" };
 	const wasDone = state.completed.includes(index);
 	if (!state.startedAt) state.startedAt = new Date().toISOString();
 	if (!wasDone) {
 		state.completed.push(index);
 		incrementGoalProgress();
-		recordChapterRead(day.bookId, day.chapter);
+		for (const reading of day.readings) recordChapterRead(reading.bookId, reading.chapter);
 	}
 	planProgress[plan.id] = state;
 	savePlanProgress();
 	renderPlans();
-	await openChapter(day.bookId, day.chapter);
+	const first = day.readings[0];
+	await openChapter(first.bookId, first.chapter);
 	renderTodayPlan();
 	if (!wasDone) setMessage(`Dia ${index + 1} de ${plan.days.length} concluído.`);
 }
 
 function renderTodayPlan() {
-	const active = READING_PLANS.map((plan) => ({ plan, index: planNextIndex(plan) }))
+	const active = readingPlans
+		.map((plan) => ({ plan, index: planNextIndex(plan) }))
 		.filter((entry) => planProgress[entry.plan.id] && entry.index >= 0)
 		.sort((left, right) =>
 			(planProgress[right.plan.id]?.startedAt ?? "").localeCompare(
@@ -810,7 +836,7 @@ function renderTodayPlan() {
 
 	elements.todayPlan.hidden = false;
 	elements.todayPlanTitle.textContent = plan.title;
-	elements.todayPlanNext.textContent = `${day.title} · ${bookName(day.bookId)} ${day.chapter}`;
+	elements.todayPlanNext.textContent = planDayLabel(day);
 	elements.todayPlanMeta.textContent = `Dia ${index + 1} de ${plan.days.length} · ${
 		state.completed.length === 1 ? "1 dia concluído" : `${state.completed.length} dias concluídos`
 	}`;
@@ -1609,6 +1635,7 @@ async function prepareOffline({ force = false } = {}) {
 			apiUrl("/api/verse"),
 			apiUrl("/api/devotional"),
 			"/api/stories",
+			"/api/plans",
 			"/api/bible/translations",
 			apiUrl("/api/bible/books"),
 		];
@@ -3307,8 +3334,8 @@ async function init() {
 	registerStreak();
 	loadPlanProgress();
 	renderPlans();
+	void loadPlans();
 	void loadStories();
-	renderTodayPlan();
 	loadDevotionalState();
 	void loadDevotional();
 	loadReadingPrefs();

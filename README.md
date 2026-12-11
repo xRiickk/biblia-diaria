@@ -89,7 +89,7 @@ A tela é dividida em cinco abas fixas na parte de baixo: **Hoje**, **Bíblia**,
 
 - **Hoje:** versículo do dia, sequência de dias, devocional de 30 dias, plano ativo, atalho para o capítulo e os versículos da semana.
 - **Bíblia:** leitor com os 66 livros, busca por palavra ou referência, capítulos e botão de anotação em cada versículo.
-- **Estudos:** devocional de 30 dias, histórias da Bíblia, planos de leitura de 7 dias e comentários sobre o capítulo selecionado no leitor.
+- **Estudos:** devocional de 30 dias, histórias da Bíblia, planos de leitura e comentários sobre o capítulo selecionado no leitor.
 - **Notas:** anotações pessoais com busca.
 - **Ajustes:** voz do versículo, tamanho do texto, notificações push, instalação do app e identidade da marca.
 
@@ -100,7 +100,7 @@ Ao tocar na notificação ou em **Ver na Bíblia**, o app abre direto na aba **B
 - **Histórias da Bíblia:** doze passagens conhecidas, em ordem cronológica, na aba **Estudos**. Cada cartão abre um resumo curto e leva ao capítulo com o versículo destacado. Os desenhos são traços originais do LUME, não imagens de terceiros. A lista fica em `src/stories.ts` e é servida por `/api/stories`.
 - **Versículos da semana:** a aba **Hoje** mostra os 6 dias anteriores. Tocar em um item abre o capítulo com o versículo destacado.
 - **Sequência:** o app conta os dias seguidos em que foi aberto. Fica somente no aparelho (`biblia-diaria.streak.v1`) e volta a 1 depois de um dia sem abrir.
-- **Planos de leitura:** cinco planos de 7 dias, um capítulo por dia, na aba **Estudos**. O progresso fica no `localStorage` (`biblia-diaria.plans.v1`); abrir o dia marca a leitura como concluída, e o plano ativo aparece também na aba **Hoje**.
+- **Planos de leitura:** na aba **Estudos**, servidos por `/api/plans` (gerados em `src/plans.ts` a partir da estrutura da Bíblia e guardados no cache offline): **30 dias com o devocional** (um capítulo por dia seguindo os temas das 4 partes do livro, sem repetir o capítulo do versículo de cada dia), **Novo Testamento em 90 dias** (os 260 capítulos em ordem, cerca de 3 por dia), **Salmos e Provérbios no mês** (5 salmos + 1 provérbio por dia, os dois livros inteiros em 30 dias) e os cinco planos de 7 dias. O progresso fica no `localStorage` (`biblia-diaria.plans.v1`) e entra no backup; abrir o dia marca a leitura como concluída e abre o primeiro capítulo no leitor (os demais seguem pela navegação de capítulos), e o plano ativo aparece também na aba **Hoje**.
 - **Devocional de 30 dias:** “A Palavra que ilumina o dia”, em 4 partes (Luz que orienta, renova, cresce e brilha), na aba **Estudos** com atalho na aba **Hoje**. Cada dia tem versículo, reflexão, oração e espaço para anotar; todos os dias ficam abertos, sem trava por pular um dia. O conteúdo fica em `src/devotional.ts` e é servido por `/api/devotional` (o texto do versículo vem da tradução escolhida); progresso e anotações ficam no `localStorage` (`biblia-diaria.devotional.v1`) e entram no backup.
 - **Tamanho do texto:** em **Ajustes → Leitura**, quatro tamanhos; a preferência fica em `biblia-diaria.reading.v1`.
 - **Busca:** na aba **Bíblia**, por palavra ou referência (por exemplo, `pastor` ou `joao 3:16`), sem diferenciar acentos. A API devolve até 30 resultados e o total encontrado.

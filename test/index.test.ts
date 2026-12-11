@@ -4,6 +4,7 @@ import { fetchStudies } from "../src/studies.ts";
 import { DAILY_VERSES } from "../src/daily-verses.ts";
 import { BIBLE_STORIES } from "../src/stories.ts";
 import { DEVOTIONAL_DAYS, DEVOTIONAL_PARTS } from "../src/devotional.ts";
+import { readingPlans } from "../src/plans.ts";
 import {
 	getChapter,
 	listBooks,
@@ -360,4 +361,95 @@ it("serve a Bíblia completa para download offline", async () => {
 	expect(body.books.at(-1)!.name).toBe("Apocalipse");
 	const chapters = body.books.reduce((sum, book) => sum + book.chapters.length, 0);
 	expect(chapters).toBe(1189);
+});
+
+it("aponta cada leitura de cada plano para um capítulo que existe", () => {
+	const plans = readingPlans();
+	const ids = new Set(plans.map((plan) => plan.id));
+	expect(ids.size).toBe(plans.length);
+	// Os planos de 7 dias originais continuam, com os mesmos ids.
+	for (const id of ["panorama", "salmos", "jesus", "sabedoria", "paulo"]) {
+		const plan = plans.find((item) => item.id === id);
+		expect(plan, id).toBeTruthy();
+		expect(plan!.days).toHaveLength(7);
+	}
+	for (const plan of plans) {
+		expect(plan.title.length, plan.id).toBeGreaterThan(0);
+		expect(plan.meta.length, plan.id).toBeGreaterThan(0);
+		for (const [index, day] of plan.days.entries()) {
+			expect(day.readings.length, `${plan.id} dia ${index + 1}`).toBeGreaterThan(0);
+			for (const reading of day.readings) {
+				const chapter = getChapter(reading.bookId, reading.chapter);
+				expect(
+					chapter,
+					`${plan.id} dia ${index + 1} → ${reading.bookId} ${reading.chapter}`,
+				).toBeTruthy();
+				expect(chapter!.verses.length).toBeGreaterThan(0);
+			}
+		}
+	}
+});
+
+it("distribui o Novo Testamento inteiro em 90 dias equilibrados", () => {
+	const plan = readingPlans().find((item) => item.id === "novo-testamento-90")!;
+	expect(plan.days).toHaveLength(90);
+	const readings = plan.days.flatMap((day) => day.readings);
+	expect(readings).toHaveLength(260);
+	// Sem repetir nem pular: exatamente os capítulos do NT, em ordem.
+	const expected = listBooks()
+		.filter((book) => book.testament === "novo")
+		.flatMap((book) =>
+			Array.from({ length: book.chapters }, (_, index) => `${book.id}:${index + 1}`),
+		);
+	expect(readings.map((reading) => `${reading.bookId}:${reading.chapter}`)).toEqual(expected);
+	for (const day of plan.days) {
+		expect(day.readings.length).toBeGreaterThanOrEqual(2);
+		expect(day.readings.length).toBeLessThanOrEqual(3);
+	}
+});
+
+it("fecha Salmos e Provérbios em 30 dias e acompanha o devocional sem repetir o capítulo do dia", () => {
+	const plans = readingPlans();
+
+	const monthly = plans.find((item) => item.id === "salmos-proverbios-30")!;
+	expect(monthly.days).toHaveLength(30);
+	const psalms = monthly.days.flatMap((day) =>
+		day.readings.filter((reading) => reading.bookId === "PSA").map((reading) => reading.chapter),
+	);
+	const proverbs = monthly.days.flatMap((day) =>
+		day.readings.filter((reading) => reading.bookId === "PRO").map((reading) => reading.chapter),
+	);
+	expect([...psalms].sort((a, b) => a - b)).toEqual(
+		Array.from({ length: 150 }, (_, index) => index + 1),
+	);
+	expect([...proverbs].sort((a, b) => a - b)).toEqual(
+		Array.from({ length: 31 }, (_, index) => index + 1),
+	);
+	expect(monthly.days[0]!.readings.map((reading) => reading.chapter)).toEqual([
+		1, 31, 61, 91, 121, 1,
+	]);
+
+	const companion = plans.find((item) => item.id === "devocional-30")!;
+	expect(companion.days).toHaveLength(30);
+	companion.days.forEach((day, index) => {
+		expect(day.readings).toHaveLength(1);
+		const devotional = DEVOTIONAL_DAYS[index]!;
+		const reading = day.readings[0]!;
+		expect(
+			reading.bookId === devotional.bookId && reading.chapter === devotional.chapter,
+			`dia ${index + 1} repete o capítulo do devocional`,
+		).toBe(false);
+		const part = DEVOTIONAL_PARTS.find((item) => item.id === devotional.partId)!;
+		expect(day.title).toContain(part.title);
+	});
+});
+
+it("serve os planos pela API", async () => {
+	const response = await SELF.fetch("https://example.com/api/plans");
+	expect(response.status).toBe(200);
+	const body = (await response.json()) as {
+		plans: Array<{ id: string; days: Array<{ readings: unknown[] }> }>;
+	};
+	expect(body.plans.map((plan) => plan.id)).toEqual(readingPlans().map((plan) => plan.id));
+	expect(body.plans[0]!.days).toHaveLength(30);
 });
