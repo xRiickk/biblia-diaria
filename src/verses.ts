@@ -252,15 +252,11 @@ export function verseForDate(date: Date, translationId?: unknown): Verse {
 	return data.dailyVerses[dayIndex(date) % data.dailyVerses.length]!;
 }
 
-export function dailyVerseCount(translationId?: unknown): number {
-	return getData(translationId).dailyVerses.length;
-}
-
 export function verseForToday(translationId?: unknown): Verse {
 	return verseForDate(new Date(), translationId);
 }
 
-/** Posição do versículo do dia dentro da lista curada (1..dailyVerseCount). */
+/** Posição do versículo do dia dentro da lista curada (começando em 1). */
 export function positionForDate(date: Date, translationId?: unknown): number {
 	const data = getData(translationId);
 	return (dayIndex(date) % data.dailyVerses.length) + 1;
