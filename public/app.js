@@ -205,6 +205,9 @@ const elements = {
 	statFavBook: document.querySelector("#stat-fav-book"),
 	statFavChapter: document.querySelector("#stat-fav-chapter"),
 	statsMessage: document.querySelector("#stats-message"),
+	offlineStatus: document.querySelector("#offline-status"),
+	offlineDownload: document.querySelector("#offline-download"),
+	offlineMessage: document.querySelector("#offline-message"),
 };
 
 let registration = null;
@@ -250,6 +253,9 @@ let activeStory = null;
 let devotionalData = null;
 let devotionalState = { completed: [], notes: {}, startedAt: "" };
 let devotionalOpenDay = null;
+let offlineBibleData = null;
+let offlineSearchCorpus = null;
+let offlinePreparing = false;
 
 const NOTE_ICON =
 	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L20 8l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>';
@@ -1381,6 +1387,12 @@ async function runSearch() {
 		renderSearchResults(data);
 	} catch {
 		if (request !== searchRequest) return;
+		const local = await offlineSearch(query);
+		if (request !== searchRequest) return;
+		if (local) {
+			renderSearchResults(local);
+			return;
+		}
 		elements.searchResults.replaceChildren();
 		const message = document.createElement("p");
 		message.className = "search__empty";
@@ -1486,6 +1498,194 @@ function apiUrl(path) {
 	return url.pathname + url.search;
 }
 
+/**
+ * Offline: a Bíblia completa é baixada uma vez (~1,3 MB comprimido) e
+ * guardada pelo service worker; leitura e busca caem para essa cópia
+ * local quando a rede falha. Os nomes de cache espelham public/sw.js.
+ */
+const OFFLINE_DATA_CACHE = "lume-data-v1";
+
+function offlineBibleUrl() {
+	return apiUrl("/api/bible/offline");
+}
+
+async function offlineCacheHas(url) {
+	if (!("caches" in window)) return false;
+	try {
+		return Boolean(await caches.match(url));
+	} catch {
+		return false;
+	}
+}
+
+async function updateOfflineStatus() {
+	if (!elements.offlineStatus) return;
+	if (!("serviceWorker" in navigator) || !("caches" in window)) {
+		elements.offlineStatus.textContent = "Este navegador não suporta uso offline.";
+		if (elements.offlineDownload) elements.offlineDownload.hidden = true;
+		return;
+	}
+	const [bibleReady, shellReady] = await Promise.all([
+		offlineCacheHas(offlineBibleUrl()),
+		offlineCacheHas("/index.html"),
+	]);
+	if (bibleReady && shellReady) {
+		elements.offlineStatus.textContent = "Pronto para uso offline ✓";
+		elements.offlineStatus.className = "status status--on";
+		if (elements.offlineDownload) {
+			elements.offlineDownload.textContent = "Atualizar download offline";
+			elements.offlineDownload.disabled = false;
+		}
+	} else if (offlinePreparing) {
+		elements.offlineStatus.textContent = "Baixando a Bíblia para uso offline…";
+		elements.offlineStatus.className = "status";
+		if (elements.offlineDownload) elements.offlineDownload.disabled = true;
+	} else {
+		elements.offlineStatus.textContent = navigator.onLine
+			? "Ainda não baixado neste aparelho."
+			: "Sem conexão e sem download offline neste aparelho.";
+		elements.offlineStatus.className = "status status--off";
+		if (elements.offlineDownload) {
+			elements.offlineDownload.textContent = "Baixar Bíblia para uso offline";
+			elements.offlineDownload.disabled = !navigator.onLine;
+		}
+	}
+}
+
+/** Baixa Bíblia completa + dados centrais para o cache do service worker. */
+async function prepareOffline({ force = false } = {}) {
+	if (!("caches" in window) || offlinePreparing) return;
+	if (!navigator.onLine && !force) {
+		void updateOfflineStatus();
+		return;
+	}
+	offlinePreparing = true;
+	void updateOfflineStatus();
+	try {
+		const cache = await caches.open(OFFLINE_DATA_CACHE);
+		const urls = [
+			offlineBibleUrl(),
+			apiUrl("/api/verse"),
+			apiUrl("/api/devotional"),
+			"/api/stories",
+			"/api/bible/translations",
+			apiUrl("/api/bible/books"),
+		];
+		for (const url of urls) {
+			if (force) await cache.delete(url);
+			if (!(await cache.match(url))) {
+				await cache.add(url);
+			}
+		}
+		offlineBibleData = null;
+		offlineSearchCorpus = null;
+		// Pede ao navegador para não apagar o download por falta de espaço.
+		try {
+			await navigator.storage?.persist?.();
+		} catch {}
+		if (elements.offlineMessage) {
+			elements.offlineMessage.textContent =
+				"Bíblia, devocional e versículo guardados neste aparelho.";
+		}
+	} catch {
+		if (elements.offlineMessage) {
+			elements.offlineMessage.textContent =
+				"Não foi possível baixar agora. Verifique a conexão e tente de novo.";
+		}
+	} finally {
+		offlinePreparing = false;
+		void updateOfflineStatus();
+	}
+}
+
+/** Cópia local da Bíblia completa (do cache), ou null se não baixada. */
+async function loadOfflineBibleData() {
+	if (offlineBibleData) return offlineBibleData;
+	try {
+		const response = await fetch(offlineBibleUrl());
+		if (!response.ok) return null;
+		const data = await response.json();
+		if (!Array.isArray(data.books) || !data.books.length) return null;
+		offlineBibleData = data;
+		return data;
+	} catch {
+		return null;
+	}
+}
+
+async function offlineBooks() {
+	const data = await loadOfflineBibleData();
+	if (!data) return null;
+	return {
+		translation: data.translation,
+		books: data.books.map((book) => ({
+			id: book.id,
+			name: book.name,
+			order: book.order,
+			testament: book.testament,
+			chapters: book.chapters.length,
+		})),
+	};
+}
+
+async function offlineChapter(bookId, chapterNumber) {
+	const data = await loadOfflineBibleData();
+	const book = data?.books.find((item) => item.id === bookId);
+	const chapter = book?.chapters.find(([number]) => number === chapterNumber);
+	if (!book || !chapter) return null;
+	return {
+		book: { id: book.id, name: book.name, testament: book.testament, order: book.order },
+		chapter: chapterNumber,
+		chapters: book.chapters.length,
+		verses: chapter[1]
+			.filter(([, text]) => text.trim())
+			.map(([number, text, heading]) => ({
+				number,
+				text,
+				...(heading ? { heading } : {}),
+			})),
+	};
+}
+
+async function offlineSearch(query) {
+	const data = await loadOfflineBibleData();
+	if (!data) return null;
+	if (!offlineSearchCorpus) {
+		offlineSearchCorpus = [];
+		for (const book of data.books) {
+			for (const [chapterNumber, verses] of book.chapters) {
+				for (const [number, text] of verses) {
+					if (!text.trim()) continue;
+					const verse = {
+						reference: `${book.name} ${chapterNumber}:${number}`,
+						text,
+						book: book.name,
+						bookId: book.id,
+						chapter: chapterNumber,
+						verse: number,
+						testament: book.testament,
+					};
+					offlineSearchCorpus.push({
+						verse,
+						reference: normalize(verse.reference),
+						haystack: normalize(`${verse.reference} ${text}`),
+					});
+				}
+			}
+		}
+	}
+	const terms = normalize(query).split(/\s+/).filter(Boolean);
+	const references = [];
+	const texts = [];
+	let total = 0;
+	for (const entry of offlineSearchCorpus) {
+		if (!terms.every((term) => entry.haystack.includes(term))) continue;
+		total++;
+		(terms.every((term) => entry.reference.includes(term)) ? references : texts).push(entry.verse);
+	}
+	return { query, total, results: [...references, ...texts].slice(0, 30) };
+}
+
 function translationLabel(info) {
 	if (!info) return "BSL";
 	return info.shortName || info.id?.toUpperCase() || "BSL";
@@ -1550,10 +1750,13 @@ async function changeTranslation(id) {
 		return;
 	}
 	currentTranslation = id;
+	offlineBibleData = null;
+	offlineSearchCorpus = null;
 	try {
 		localStorage.setItem(TRANSLATION_KEY, id);
 	} catch {}
 	updateTranslationStatus();
+	void prepareOffline();
 	// reload data that depends on translation
 	await loadVerse();
 	void loadDevotional();
@@ -1628,6 +1831,10 @@ const MARKER_COLORS = [
 	{ id: "blue", name: "Azul", bg: "#dbeafe", border: "#3b82f6" },
 	{ id: "pink", name: "Rosa", bg: "#fce7f3", border: "#ec4899" },
 ];
+
+function noteKey(bookId, chapter, number) {
+	return `${bookId}:${chapter}:${number}`;
+}
 
 function markerKey(bookId, chapter, number) {
 	return `${bookId}:${chapter}:${number}`;
@@ -1771,7 +1978,15 @@ async function loadChapter(bookId, chapterNumber) {
 		studiesLoadedFor = null;
 		if (activeTab === "estudos") void loadStudies(book.id, currentChapter);
 	} catch {
-		elements.chapterText.textContent = "Não foi possível carregar este capítulo.";
+		const local = await offlineChapter(book.id, currentChapter);
+		if (local) {
+			currentChapterData = local;
+			renderChapter(local);
+			studiesLoadedFor = null;
+			return;
+		}
+		elements.chapterText.textContent =
+			"Não foi possível carregar este capítulo. Sem conexão, baixe a Bíblia para uso offline em Ajustes.";
 	}
 }
 
@@ -1794,8 +2009,15 @@ function goToChapter(delta) {
 }
 
 async function loadBooks(preferredBookId, preferredChapter) {
-	const response = await fetch(apiUrl("/api/bible/books"));
-	const data = await response.json();
+	let data;
+	try {
+		const response = await fetch(apiUrl("/api/bible/books"));
+		if (!response.ok) throw new Error("Livros indisponíveis.");
+		data = await response.json();
+	} catch {
+		data = await offlineBooks();
+		if (!data) throw new Error("Livros indisponíveis offline.");
+	}
 	books = data.books;
 	elements.translation.textContent = `${data.translation.shortName} · ${data.translation.license}`;
 
@@ -2561,10 +2783,16 @@ async function init() {
 		registration = await navigator.serviceWorker.register("/sw.js");
 		await navigator.serviceWorker.ready;
 		await refreshSubscriptionState();
+		// Primeiro uso online já deixa o app pronto para offline.
+		void prepareOffline();
 	} else {
 		updateStatus(false);
 		setMessage("Este navegador não suporta service workers.");
+		void updateOfflineStatus();
 	}
+	window.addEventListener("online", () => void prepareOffline());
+	window.addEventListener("offline", () => void updateOfflineStatus());
+	elements.offlineDownload?.addEventListener("click", () => void prepareOffline({ force: true }));
 
 	elements.enable.addEventListener("click", enableNotifications);
 	elements.disable.addEventListener("click", disableNotifications);
