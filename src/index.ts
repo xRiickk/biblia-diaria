@@ -18,6 +18,7 @@ import {
 import { BIBLE_STORIES } from "./stories";
 import { DEVOTIONAL, DEVOTIONAL_DAYS, DEVOTIONAL_PARTS } from "./devotional";
 import { fetchStudies, studiesCredit } from "./studies";
+import { readingPlans } from "./plans";
 import { getVapidKeys, sendPush } from "./webpush";
 
 const SUBSCRIPTION_PREFIX = "sub:";
@@ -327,6 +328,10 @@ export default {
 				results,
 				translation: getTranslationInfo(translationId),
 			});
+		}
+
+		if (pathname === "/api/plans" && request.method === "GET") {
+			return json({ plans: readingPlans() });
 		}
 
 		if (pathname === "/api/stories" && request.method === "GET") {

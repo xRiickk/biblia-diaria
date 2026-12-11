@@ -38,6 +38,7 @@ const CACHEABLE_API = [
 	"/api/verse",
 	"/api/devotional",
 	"/api/stories",
+	"/api/plans",
 	"/api/bible/translations",
 	"/api/bible/books",
 	"/api/bible/chapter",
