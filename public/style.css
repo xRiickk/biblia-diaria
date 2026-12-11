@@ -860,6 +860,65 @@ body.focus-mode .verse__marker {
 	background: rgba(213, 158, 68, 0.22);
 }
 
+/* Áudio do capítulo inteiro (voz do aparelho) */
+.chapter-audio {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 18px;
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface-soft);
+}
+
+.chapter-audio .button[hidden] {
+	display: none;
+}
+
+.chapter-audio .button {
+	padding: 10px 16px;
+	font-size: 0.9rem;
+}
+
+.chapter-audio__rate {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 0.78rem;
+}
+
+.chapter-audio__rate select {
+	min-height: 44px;
+	padding: 8px 10px;
+	border: 1px solid rgba(33, 76, 57, 0.18);
+	border-radius: 10px;
+	background: var(--field);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.9rem;
+}
+
+.chapter-audio__status {
+	flex-basis: 100%;
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
+.reader__text p.verse--speaking {
+	margin-inline: -8px;
+	padding-inline: 8px;
+	border-radius: 8px;
+	background: rgba(var(--sage-rgb), 0.22);
+	box-shadow: inset 3px 0 0 var(--sage);
+}
+
+body.focus-mode .chapter-audio {
+	display: none;
+}
+
 .studies h2,
 .notes h2,
 .favorites h2 {

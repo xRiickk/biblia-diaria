@@ -152,6 +152,12 @@ const elements = {
 	bibleQuery: document.querySelector("#bible-query"),
 	searchResults: document.querySelector("#search-results"),
 	prevChapter: document.querySelector("#prev-chapter"),
+	chapterListen: document.querySelector("#chapter-listen"),
+	chapterListenLabel: document.querySelector("#chapter-listen-label"),
+	chapterPause: document.querySelector("#chapter-pause"),
+	chapterStop: document.querySelector("#chapter-stop"),
+	chapterRate: document.querySelector("#chapter-rate"),
+	chapterAudioStatus: document.querySelector("#chapter-audio-status"),
 	nextChapter: document.querySelector("#next-chapter"),
 	studiesContext: document.querySelector("#studies-context"),
 	studiesList: document.querySelector("#studies-list"),
@@ -238,6 +244,17 @@ let activeTab = "hoje";
 let toastTimer = null;
 let voicePrefs = { source: "local", localVoice: "", onlineVoice: "matilda", rate: 0.95 };
 let audioPlayer = null;
+// Leitura do capítulo inteiro com a voz do aparelho. A voz online
+// (ElevenLabs) fica só no versículo do dia: um capítulo inteiro
+// consumiria créditos a cada audição.
+let chapterSpeech = {
+	state: "idle", // idle | playing | paused
+	token: 0,
+	index: 0,
+	verses: [],
+	reference: "",
+	rate: 0.95,
+};
 let pregeneratedDates = new Set();
 let streak = { count: 0, last: "" };
 let planProgress = {};
@@ -1454,6 +1471,14 @@ function applyVoicePrefs() {
 		minimumFractionDigits: 2,
 		maximumFractionDigits: 2,
 	})}×`;
+	if (elements.chapterRate) {
+		const options = [...elements.chapterRate.options].map((option) => Number(option.value));
+		const nearest = options.reduce((best, value) =>
+			Math.abs(value - voicePrefs.rate) < Math.abs(best - voicePrefs.rate) ? value : best,
+		);
+		elements.chapterRate.value = String(nearest);
+		chapterSpeech.rate = nearest;
+	}
 	elements.localVoiceField.hidden = voicePrefs.source !== "local";
 	elements.onlineVoiceField.hidden = voicePrefs.source !== "online";
 	updateVoiceStatus();
@@ -1484,7 +1509,8 @@ function showTab(name, scroll = true) {
 		tab.setAttribute("aria-selected", String(selected));
 	}
 
-	if (name !== "hoje") stopSpeech();
+	if (name !== "hoje") stopDailySpeech();
+	if (name !== "biblia") stopChapterSpeech();
 	if (scroll) window.scrollTo(0, 0);
 	updateUrl();
 
@@ -1993,13 +2019,15 @@ function renderChapter(data) {
 		elements.chapterText.append(paragraph);
 	}
 
-	elements.chapterText.scrollTop = 0;
+	if (chapterSpeech.state !== "idle") highlightSpeakingVerse(false);
+	else elements.chapterText.scrollTop = 0;
 	updateUrl();
 }
 
 async function loadChapter(bookId, chapterNumber, { remember = true } = {}) {
 	const book = books.find((item) => item.id === bookId);
 	if (!book) return;
+	stopChapterSpeech();
 
 	currentBook = book;
 	currentChapter = Math.min(Math.max(chapterNumber, 1), book.chapters);
@@ -2737,6 +2765,11 @@ function resetListenButton() {
 }
 
 function stopSpeech() {
+	stopChapterSpeech();
+	stopDailySpeech();
+}
+
+function stopDailySpeech() {
 	speechToken++;
 	if ("speechSynthesis" in window) speechSynthesis.cancel();
 	if (audioPlayer) {
@@ -2745,6 +2778,176 @@ function stopSpeech() {
 		audioPlayer = null;
 	}
 	resetListenButton();
+}
+
+function preferredLocalVoice() {
+	const voices = portugueseVoices();
+	return (
+		voices.find((item) => item.voiceURI === voicePrefs.localVoice) ??
+		voices.find((item) => item.lang.toLowerCase().startsWith("pt-br")) ??
+		voices[0] ??
+		null
+	);
+}
+
+/**
+ * Versículos longos são cortados por alguns sintetizadores do Android;
+ * quebrar em frases curtas mantém cada utterance pequena e o destaque
+ * continua no mesmo versículo até ele terminar.
+ */
+function speechChunks(text) {
+	const sentences = text.match(/[^.!?;:]+[.!?;:]*/g) ?? [text];
+	const chunks = [];
+	for (const sentence of sentences) {
+		let rest = sentence.trim();
+		while (rest.length > 180) {
+			const cut = rest.lastIndexOf(" ", 180);
+			const at = cut > 60 ? cut : 180;
+			chunks.push(rest.slice(0, at).trim());
+			rest = rest.slice(at).trim();
+		}
+		if (rest) chunks.push(rest);
+	}
+	return chunks.filter(Boolean);
+}
+
+function updateChapterAudioUi() {
+	const { state, index, verses, reference } = chapterSpeech;
+	const active = state !== "idle";
+	elements.chapterListenLabel.textContent = active ? "Ouvir do início" : "Ouvir capítulo";
+	elements.chapterListen.setAttribute("aria-pressed", String(active));
+	elements.chapterPause.hidden = !active;
+	elements.chapterPause.textContent = state === "paused" ? "Continuar" : "Pausar";
+	elements.chapterStop.hidden = !active;
+	if (!active) {
+		elements.chapterAudioStatus.textContent = "Voz do aparelho, versículo a versículo.";
+		return;
+	}
+	const verse = verses[index];
+	elements.chapterAudioStatus.textContent = verse
+		? `${state === "paused" ? "Pausado" : "Ouvindo"} ${reference}:${verse.number} · versículo ${index + 1} de ${verses.length}`
+		: reference;
+}
+
+function highlightSpeakingVerse(scroll = true) {
+	for (const item of elements.chapterText.querySelectorAll(".verse--speaking")) {
+		item.classList.remove("verse--speaking");
+	}
+	const verse = chapterSpeech.verses[chapterSpeech.index];
+	if (!verse) return;
+	const target = document.getElementById(`verse-${verse.number}`);
+	if (!target) return;
+	target.classList.add("verse--speaking");
+	if (scroll) {
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+	}
+}
+
+function clearSpeakingHighlight() {
+	for (const item of elements.chapterText.querySelectorAll(".verse--speaking")) {
+		item.classList.remove("verse--speaking");
+	}
+}
+
+function stopChapterSpeech() {
+	if (chapterSpeech.state === "idle") return;
+	chapterSpeech.token++;
+	chapterSpeech.state = "idle";
+	chapterSpeech.index = 0;
+	chapterSpeech.verses = [];
+	if ("speechSynthesis" in window) speechSynthesis.cancel();
+	clearSpeakingHighlight();
+	updateChapterAudioUi();
+}
+
+function speakChapterVerse(token) {
+	if (token !== chapterSpeech.token || chapterSpeech.state !== "playing") return;
+	const verse = chapterSpeech.verses[chapterSpeech.index];
+	if (!verse) {
+		stopChapterSpeech();
+		elements.chapterAudioStatus.textContent = "Leitura do capítulo concluída.";
+		return;
+	}
+	highlightSpeakingVerse();
+	updateChapterAudioUi();
+
+	const parts = [];
+	if (chapterSpeech.index === 0) parts.push(`${chapterSpeech.reference}.`);
+	if (verse.heading) parts.push(verse.heading);
+	parts.push(...speechChunks(verse.text));
+
+	const speakPart = (partIndex) => {
+		if (token !== chapterSpeech.token || chapterSpeech.state !== "playing") return;
+		if (partIndex >= parts.length) {
+			chapterSpeech.index++;
+			speakChapterVerse(token);
+			return;
+		}
+		const utterance = new SpeechSynthesisUtterance(parts[partIndex]);
+		utterance.lang = "pt-BR";
+		utterance.rate = chapterSpeech.rate;
+		const voice = preferredLocalVoice();
+		if (voice) utterance.voice = voice;
+		let advanced = false;
+		const advance = () => {
+			if (advanced) return;
+			advanced = true;
+			speakPart(partIndex + 1);
+		};
+		utterance.onend = advance;
+		utterance.onerror = (event) => {
+			// Cancelamento (parar/pausar/trocar de capítulo) não é erro.
+			if (event.error === "canceled" || event.error === "interrupted") return;
+			advance();
+		};
+		speechSynthesis.speak(utterance);
+	};
+	speakPart(0);
+}
+
+function startChapterSpeech() {
+	if (!("speechSynthesis" in window)) {
+		setMessage("Este navegador não tem síntese de voz para ler o capítulo.");
+		return;
+	}
+	if (!currentChapterData?.verses?.length) {
+		setMessage("Abra um capítulo para ouvir a leitura.");
+		return;
+	}
+	// Não mistura com o versículo do dia.
+	stopDailySpeech();
+	speechSynthesis.cancel();
+
+	chapterSpeech = {
+		state: "playing",
+		token: chapterSpeech.token + 1,
+		index: 0,
+		verses: currentChapterData.verses,
+		reference: `${currentChapterData.book.name} ${currentChapterData.chapter}`,
+		rate: Number(elements.chapterRate.value) || voicePrefs.rate,
+	};
+	speakChapterVerse(chapterSpeech.token);
+}
+
+/**
+ * Pausar cancela a utterance e guarda o versículo; continuar relê esse
+ * versículo do início. É mais confiável no Android/Chrome do que
+ * speechSynthesis.pause()/resume(), que vários aparelhos ignoram.
+ */
+function toggleChapterPause() {
+	if (chapterSpeech.state === "playing") {
+		chapterSpeech.token++;
+		chapterSpeech.state = "paused";
+		speechSynthesis.cancel();
+		updateChapterAudioUi();
+		return;
+	}
+	if (chapterSpeech.state === "paused") {
+		chapterSpeech.state = "playing";
+		chapterSpeech.token++;
+		speakChapterVerse(chapterSpeech.token);
+	}
 }
 
 function speakLocally() {
@@ -2760,11 +2963,7 @@ function speakLocally() {
 	utterance.lang = "pt-BR";
 	utterance.rate = voicePrefs.rate;
 
-	const voices = portugueseVoices();
-	const voice =
-		voices.find((item) => item.voiceURI === voicePrefs.localVoice) ??
-		voices.find((item) => item.lang.toLowerCase().startsWith("pt-br")) ??
-		voices[0];
+	const voice = preferredLocalVoice();
 	if (voice) utterance.voice = voice;
 
 	const finish = () => {
@@ -3140,6 +3339,19 @@ async function init() {
 	elements.disable.addEventListener("click", disableNotifications);
 	elements.share.addEventListener("click", shareVerse);
 	elements.listen.addEventListener("click", toggleSpeech);
+	elements.chapterListen?.addEventListener("click", startChapterSpeech);
+	elements.chapterPause?.addEventListener("click", toggleChapterPause);
+	elements.chapterStop?.addEventListener("click", stopChapterSpeech);
+	elements.chapterRate?.addEventListener("change", () => {
+		chapterSpeech.rate = Number(elements.chapterRate.value) || chapterSpeech.rate;
+		// Nova velocidade vale já no versículo atual.
+		if (chapterSpeech.state === "playing") {
+			chapterSpeech.token++;
+			speechSynthesis.cancel();
+			speakChapterVerse(chapterSpeech.token);
+		}
+	});
+	window.addEventListener("pagehide", stopChapterSpeech);
 	elements.voiceSource.addEventListener("change", () => {
 		stopSpeech();
 		voicePrefs.source = elements.voiceSource.value;
