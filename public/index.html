@@ -249,6 +249,48 @@
 								</svg>
 							</button>
 						</div>
+						<div class="chapter-audio" id="chapter-audio">
+							<button
+								class="button chapter-audio__main"
+								id="chapter-listen"
+								type="button"
+								aria-pressed="false"
+							>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path d="M11 5 6 9H3v6h3l5 4z" />
+									<path d="M15.5 8.5a5 5 0 0 1 0 7" />
+									<path d="M18.4 5.6a9 9 0 0 1 0 12.8" />
+								</svg>
+								<span id="chapter-listen-label">Ouvir capítulo</span>
+							</button>
+							<button class="button button--ghost" id="chapter-pause" type="button" hidden>
+								Pausar
+							</button>
+							<button class="button button--ghost" id="chapter-stop" type="button" hidden>
+								Parar
+							</button>
+							<label class="chapter-audio__rate">
+								<span>Velocidade</span>
+								<select id="chapter-rate" aria-label="Velocidade da leitura do capítulo">
+									<option value="0.8">0,8×</option>
+									<option value="0.95" selected>0,95×</option>
+									<option value="1.1">1,1×</option>
+									<option value="1.25">1,25×</option>
+								</select>
+							</label>
+							<span class="chapter-audio__status" id="chapter-audio-status" aria-live="polite"
+								>Voz do aparelho, versículo a versículo.</span
+							>
+						</div>
 						<div class="reader__text" id="chapter-text" aria-live="polite">Carregando…</div>
 					</section>
 				</section>

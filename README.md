@@ -108,6 +108,10 @@ Ao tocar na notificação ou em **Ver na Bíblia**, o app abre direto na aba **B
 - **Continuar de onde parou + favoritos:** o leitor guarda o último livro/capítulo (e a tradução) em `biblia-diaria.last-reading.v1`, reabre nele e mostra o cartão **Continue de onde parou** na aba **Hoje**. A estrela ao lado de cada versículo favorita/desfavorita (destaque dourado no leitor); a lista fica na aba **Notas**, em **Versículos favoritos**, e tocar em **Abrir versículo** leva ao capítulo com o versículo destacado. Favoritos (`biblia-diaria.favorites.v1`) e última leitura entram no backup e funcionam offline.
 - **Compartilhar como imagem:** o botão **Compartilhar** do versículo do dia (e o da página do devocional) gera no aparelho um card PNG 1080×1350 no estilo do livro e compartilha como arquivo quando o navegador aceita; sem esse suporte, baixa a imagem.
 
+### Ouvir o capítulo inteiro
+
+Na aba **Bíblia**, o botão **Ouvir capítulo** lê o capítulo aberto inteiro com a voz do aparelho, versículo a versículo, com o versículo atual destacado e rolagem acompanhando a leitura. Dá para pausar/continuar (retoma do início do versículo atual), parar e ajustar a velocidade (0,8× a 1,25×); trocar de capítulo ou de aba interrompe a leitura. Versículos longos são quebrados em frases curtas para não serem cortados pelos sintetizadores do Android. Funciona offline com a cópia local da Bíblia. A voz online (ElevenLabs) continua só no versículo do dia, porque um capítulo inteiro consumiria créditos a cada audição.
+
 ### Ouvir o versículo
 
 O botão **🔊 Ouvir** lê o versículo do dia. Em **Ajustes → Voz do versículo** você escolhe entre duas origens:
