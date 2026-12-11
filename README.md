@@ -104,6 +104,7 @@ Ao tocar na notificação ou em **Ver na Bíblia**, o app abre direto na aba **B
 - **Devocional de 30 dias:** “A Palavra que ilumina o dia”, em 4 partes (Luz que orienta, renova, cresce e brilha), na aba **Estudos** com atalho na aba **Hoje**. Cada dia tem versículo, reflexão, oração e espaço para anotar; todos os dias ficam abertos, sem trava por pular um dia. O conteúdo fica em `src/devotional.ts` e é servido por `/api/devotional` (o texto do versículo vem da tradução escolhida); progresso e anotações ficam no `localStorage` (`biblia-diaria.devotional.v1`) e entram no backup.
 - **Tamanho do texto:** em **Ajustes → Leitura**, quatro tamanhos; a preferência fica em `biblia-diaria.reading.v1`.
 - **Busca:** na aba **Bíblia**, por palavra ou referência (por exemplo, `pastor` ou `joao 3:16`), sem diferenciar acentos. A API devolve até 30 resultados e o total encontrado.
+- **Compartilhar como imagem:** o botão **Compartilhar** do versículo do dia (e o da página do devocional) gera no aparelho um card PNG 1080×1350 no estilo do livro e compartilha como arquivo quando o navegador aceita; sem esse suporte, baixa a imagem.
 
 ### Ouvir o versículo
 

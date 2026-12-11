@@ -1045,6 +1045,21 @@ function renderDevotionalDay(dayNumber) {
 			void openChapter(day.verse.bookId, day.verse.chapter, day.verse.verse);
 		});
 		actions.append(open);
+		const share = document.createElement("button");
+		share.type = "button";
+		share.className = "button button--ghost";
+		share.textContent = "Compartilhar";
+		share.setAttribute("aria-label", "Compartilhar versículo como imagem");
+		share.addEventListener("click", () => {
+			void shareVerseCard({
+				text: day.verse.text,
+				reference: day.verse.reference,
+				eyebrow: `Devocional · Dia ${day.day}`,
+				title: `LUME · Devocional, dia ${day.day}`,
+				url: `${location.origin}/?book=${day.verse.bookId}&chapter=${day.verse.chapter}&verse=${day.verse.verse}`,
+			});
+		});
+		actions.append(share);
 	}
 
 	const nav = document.createElement("div");
@@ -2270,25 +2285,228 @@ function toggleSpeech() {
 	else speakLocally();
 }
 
-async function shareVerse() {
-	const text = `${elements.verseText.textContent}\n\n— ${elements.verseReference.textContent}`;
-	const url = currentVerse
-		? `${location.origin}/?book=${currentVerse.bookId}&chapter=${currentVerse.chapter}&verse=${currentVerse.verse}`
-		: location.origin;
+/** Quebra o texto em linhas que cabem na largura do card. */
+function wrapCanvasText(context, text, maxWidth) {
+	const lines = [];
+	for (const paragraph of text.trim().split(/\n+/)) {
+		let line = "";
+		for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+			const candidate = line ? `${line} ${word}` : word;
+			if (line && context.measureText(candidate).width > maxWidth) {
+				lines.push(line);
+				line = word;
+			} else {
+				line = candidate;
+			}
+		}
+		if (line) lines.push(line);
+	}
+	return lines;
+}
+
+function canvasRoundRect(context, x, y, width, height, radius) {
+	context.beginPath();
+	if (typeof context.roundRect === "function") {
+		context.roundRect(x, y, width, height, radius);
+		return;
+	}
+	context.moveTo(x + radius, y);
+	context.arcTo(x + width, y, x + width, y + height, radius);
+	context.arcTo(x + width, y + height, x, y + height, radius);
+	context.arcTo(x, y + height, x, y, radius);
+	context.arcTo(x, y, x + width, y, radius);
+	context.closePath();
+}
+
+/**
+ * Gera o card do versículo em 1080×1350 (4:5): formato retrato que o
+ * Instagram aceita sem corte e que o WhatsApp mostra inteiro na conversa.
+ * Visual do livro devocional: creme quente, borda dourada, verde e terracota.
+ */
+async function createVerseCardBlob({ text, reference, eyebrow }) {
+	if (document.fonts?.ready) await document.fonts.ready;
+	const canvas = document.createElement("canvas");
+	canvas.width = 1080;
+	canvas.height = 1350;
+	const context = canvas.getContext("2d");
+	if (!context) throw new Error("Canvas não suportado.");
+
+	const background = context.createLinearGradient(0, 0, 1080, 1350);
+	background.addColorStop(0, "#faf3e6");
+	background.addColorStop(0.62, "#f6ecd9");
+	background.addColorStop(1, "#f1e5cc");
+	context.fillStyle = background;
+	context.fillRect(0, 0, canvas.width, canvas.height);
+
+	// Brilhos suaves dourado/sálvia, como no fundo do app.
+	for (const [x, y, radius, color] of [
+		[980, 60, 420, "rgba(213, 158, 68, 0.20)"],
+		[40, 1290, 460, "rgba(123, 142, 97, 0.18)"],
+	]) {
+		const glow = context.createRadialGradient(x, y, 0, x, y, radius);
+		glow.addColorStop(0, color);
+		glow.addColorStop(1, "rgba(250, 243, 230, 0)");
+		context.fillStyle = glow;
+		context.fillRect(0, 0, canvas.width, canvas.height);
+	}
+
+	context.textAlign = "center";
+	context.textBaseline = "middle";
+	context.fillStyle = "#1e4633";
+	context.font = "600 54px Georgia, 'Times New Roman', serif";
+	context.fillText("L U M E", 540, 92);
+	context.fillStyle = "#a65230";
+	context.font = "700 27px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+	context.fillText(eyebrow.toUpperCase(), 540, 148);
+
+	// Card creme com borda dourada dupla, como as páginas do livro.
+	context.save();
+	context.shadowColor = "rgba(30, 70, 51, 0.28)";
+	context.shadowBlur = 48;
+	context.shadowOffsetY = 22;
+	canvasRoundRect(context, 84, 196, 912, 976, 38);
+	const card = context.createLinearGradient(84, 196, 996, 1172);
+	card.addColorStop(0, "#fffaf0");
+	card.addColorStop(1, "#f8eeda");
+	context.fillStyle = card;
+	context.fill();
+	context.restore();
+	canvasRoundRect(context, 84, 196, 912, 976, 38);
+	context.strokeStyle = "rgba(213, 158, 68, 0.85)";
+	context.lineWidth = 3;
+	context.stroke();
+	canvasRoundRect(context, 104, 216, 872, 936, 30);
+	context.strokeStyle = "rgba(213, 158, 68, 0.35)";
+	context.lineWidth = 1.5;
+	context.stroke();
+
+	context.fillStyle = "rgba(213, 158, 68, 0.28)";
+	context.font = "190px Georgia, 'Times New Roman', serif";
+	context.fillText("“", 902, 316);
+
+	// Versículo: fonte diminui até o texto inteiro caber na área do card.
+	const maxTextWidth = 772;
+	const maxTextHeight = 620;
+	let fontSize = 68;
+	let lines = [];
+	let lineHeight = 0;
+	while (fontSize >= 34) {
+		context.font = `${fontSize}px Georgia, 'Times New Roman', serif`;
+		lines = wrapCanvasText(context, `“${text.trim()}”`, maxTextWidth);
+		lineHeight = fontSize * 1.42;
+		if (lines.length * lineHeight <= maxTextHeight) break;
+		fontSize -= 2;
+	}
+	context.fillStyle = "#1e4633";
+	const firstLineY = 646 - ((lines.length - 1) * lineHeight) / 2;
+	lines.forEach((line, index) => {
+		context.fillText(line, 540, firstLineY + index * lineHeight);
+	});
+
+	// Linha dourada e referência em terracota.
+	const rule = context.createLinearGradient(390, 0, 690, 0);
+	rule.addColorStop(0, "rgba(213, 158, 68, 0)");
+	rule.addColorStop(0.5, "#d59e44");
+	rule.addColorStop(1, "rgba(213, 158, 68, 0)");
+	context.fillStyle = rule;
+	context.fillRect(390, 1006, 300, 3);
+
+	let referenceSize = 44;
+	context.font = `600 ${referenceSize}px Georgia, 'Times New Roman', serif`;
+	while (referenceSize > 30 && context.measureText(reference).width > maxTextWidth) {
+		referenceSize -= 2;
+		context.font = `600 ${referenceSize}px Georgia, 'Times New Roman', serif`;
+	}
+	context.fillStyle = "#8b3f22";
+	context.fillText(reference, 540, 1078);
+
+	context.fillStyle = "#5f7354";
+	context.font = "600 28px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+	context.fillText("LUME · Bíblia Digital", 540, 1252);
+
+	return new Promise((resolve, reject) => {
+		canvas.toBlob(
+			(blob) => (blob ? resolve(blob) : reject(new Error("Não foi possível gerar a imagem."))),
+			"image/png",
+		);
+	});
+}
+
+function downloadBlob(blob, filename) {
+	const link = document.createElement("a");
+	link.href = URL.createObjectURL(blob);
+	link.download = filename;
+	document.body.append(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function verseCardFilename(reference) {
+	const slug = reference
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+	return `lume-${slug || "versiculo"}.png`;
+}
+
+/**
+ * Compartilha o card como imagem quando o aparelho aceita arquivos;
+ * sem esse suporte, baixa a imagem; se nem isso der, volta ao texto.
+ */
+async function shareVerseCard({ text, reference, eyebrow, title, url }) {
+	const shareText = `${text.trim()}\n\n— ${reference}`;
+	try {
+		const blob = await createVerseCardBlob({ text, reference, eyebrow });
+		const filename = verseCardFilename(reference);
+		let file = null;
+		try {
+			file = new File([blob], filename, { type: "image/png" });
+		} catch {
+			file = null;
+		}
+		if (file && navigator.canShare?.({ files: [file] })) {
+			try {
+				await navigator.share({ files: [file], title, text: shareText, url });
+				return;
+			} catch (error) {
+				if (error?.name === "AbortError") return;
+				// Compartilhar arquivo falhou: cai para o download abaixo.
+			}
+		}
+		downloadBlob(blob, filename);
+		setMessage("Imagem do versículo baixada!");
+		return;
+	} catch {
+		// Sem canvas/imagem: mantém o comportamento anterior, só texto.
+	}
 	if (navigator.share) {
 		try {
-			await navigator.share({ title: "LUME · Versículo do dia", text, url });
+			await navigator.share({ title, text: shareText, url });
 			return;
 		} catch {
 			return;
 		}
 	}
 	try {
-		await navigator.clipboard.writeText(`${text}\n${url}`);
+		await navigator.clipboard.writeText(`${shareText}\n${url}`);
 		setMessage("Versículo copiado!");
 	} catch {
 		setMessage("Não foi possível copiar o versículo.");
 	}
+}
+
+async function shareVerse() {
+	if (!currentVerse) return;
+	await shareVerseCard({
+		text: currentVerse.text,
+		reference: currentVerse.reference,
+		eyebrow: "Versículo do dia",
+		title: "LUME · Versículo do dia",
+		url: `${location.origin}/?book=${currentVerse.bookId}&chapter=${currentVerse.chapter}&verse=${currentVerse.verse}`,
+	});
 }
 
 function openVerseInBible() {
