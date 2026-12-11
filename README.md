@@ -2,6 +2,8 @@
 
 Um app para Android com a **Bíblia completa em português** (Gênesis a Apocalipse) e **um versículo por dia** via notificação push, todos os dias às **8h (horário de Brasília)**.
 
+**No ar em https://lume.apollundev.com/** (o endereço `biblia-diaria.apollundev.workers.dev` continua funcionando; notas, favoritos e progresso ficam salvos por endereço, então ao trocar de domínio use o backup em **Ajustes** para levar os dados). Além do leitor, o app tem devocional de 30 dias, 8 planos de leitura, compartilhar o versículo como imagem, uso offline real com a Bíblia completa no aparelho, continuar de onde parou, favoritos e ouvir o capítulo inteiro com a voz do aparelho — detalhes nas seções abaixo.
+
 A identidade visual da marca fica em [`brand/`](brand/): símbolo, ícone, logos vertical e horizontal, submarca, variações de cor, elementos de apoio e aplicações digitais. Abra `brand/preview.html` para ver o manual completo.
 
 ## Por que PWA em vez de APK?
@@ -25,7 +27,7 @@ Android (Chrome / app instalado)
 Cloudflare Worker  ── Cron Trigger (11:00 UTC = 08:00 BRT)
         │
         ├── KV: inscrições de push, chaves VAPID e cache da voz do dia
-        ├── public/audio/: MP3s já gerados com Matilda para 9 dias (calendário de Brasília)
+        ├── public/audio/: MP3s preparados com Matilda (buffer regenerável, ver abaixo)
         ├── ElevenLabs API: voz online opcional (Multilingual v2, com português)
         └── JSON: Bíblia BSL completa (66 livros) embutida no Worker
 ```
@@ -40,11 +42,11 @@ Enviar o push não depende de Firebase: usamos o protocolo **Web Push (VAPID + a
 - **Custo:** zero. O texto foi baixado uma vez e está em `data/bible.json`; a Bíblia e o versículo do dia não dependem de APIs de terceiros.
 - Cinco versículos que a BSL deixa vazios por questões textuais (como Atos 8:37) são ignorados no rodízio diário e no leitor.
 
-O versículo do dia percorre a Bíblia em ordem, um por dia (ciclo de ~85 anos). Toque em **Ver na Bíblia** para abrir o capítulo correspondente.
+O versículo do dia vem de uma **lista curada de 228 passagens** (`src/daily-verses.ts`), uma por dia na ordem da lista — antes a escolha percorria a Bíblia inteira em sequência e caía em textos fora de contexto. Toque em **Ver na Bíblia** para abrir o capítulo correspondente.
 
 ## Pré-requisitos
 
-- Node.js 22.18+ (usei o 22.23)
+- Node.js conforme o `engines` do `package.json` (`^22.23.0 || ^24.22.0 || ^26.12.0`)
 - Conta Cloudflare (gratuita já serve)
 - `cf` instalado: `npm install -g cf`
 - Python 3 (para os scripts de importação/validação da Bíblia, marca e geração dos MP3)
@@ -55,12 +57,26 @@ O versículo do dia percorre a Bíblia em ordem, um por dia (ciclo de ~85 anos).
 ```bash
 cd biblia-diaria
 npm install
-copy .dev.vars.example .dev.vars
-copy .dev.vars.test.example .dev.vars.test
+cp .dev.vars.example .dev.vars          # Windows: copy
+cp .dev.vars.test.example .dev.vars.test
 npm run dev
 ```
 
 Abra `http://localhost:5173`. Para testar push no celular físico, use a URL publicada (push exige HTTPS).
+
+Testes:
+
+```bash
+npm run check     # formatação, lint e tipos
+npm test          # testes do Worker e do conteúdo (vitest no workerd)
+npm run test:e2e  # ponta a ponta: sobe o servidor, abre o app num Chromium
+                  # headless e navega nas 5 abas (versículo, leitor, favorito,
+                  # nota, devocional, planos, ajustes, persistência).
+                  # Sem dependência nova: usa o CDP com o WebSocket do Node.
+                  # Se não achar o Chromium, defina CHROME_BIN=/caminho/do/chrome;
+                  # para usar um servidor já rodando, E2E_BASE_URL=http://localhost:5173.
+npm run build     # build sem deploy
+```
 
 ## Publicar
 
@@ -76,6 +92,16 @@ npx wrangler secret put ELEVENLABS_API_KEY --name biblia-diaria
 
 Crie a chave da ElevenLabs em **Developers → API Keys**. Sem chave ou sem créditos, o app continua normalmente com a voz instalada no celular.
 
+### Lições de deploy (publicação manual via API da Cloudflare)
+
+Quando a publicação é feita pela API (sem `cf deploy`), três detalhes já quebraram o app uma vez e precisam ser respeitados:
+
+- **MIME type em cada asset enviado.** Subir `index.html` sem `Content-Type` faz o Chrome baixar o arquivo em vez de abrir o app. Envie sempre o tipo correto (`text/html; charset=utf-8`, `text/javascript; charset=utf-8`, `text/css; charset=utf-8` etc.).
+- **Hash do asset** é o BLAKE3 do conteúdo em base64 + a extensão sem o ponto, truncado em 32 caracteres. Com a fórmula errada, a sessão de upload pede todos os assets de novo.
+- **`keep_bindings`** na publicação, para preservar o KV `SUBS`, a variável `VAPID_SUBJECT` e os secrets (`ADMIN_TOKEN`, `ELEVENLABS_API_KEY`); confira também o cron `0 11 * * *` e a observabilidade depois do deploy. O upload de assets exige o header `Authorization: Bearer <JWT da sessão de upload>`.
+
+O domínio `lume.apollundev.com` é uma rota específica (`lume.apollundev.com/*` → Worker `biblia-diaria`) com registro DNS proxied; não é um custom domain do Worker. Para desfazer, apague só a rota e o registro.
+
 ## Instalar no Android
 
 1. Abra a URL do app no **Chrome**.
@@ -90,8 +116,8 @@ A tela é dividida em cinco abas fixas na parte de baixo: **Hoje**, **Bíblia**,
 - **Hoje:** versículo do dia, sequência de dias, devocional de 30 dias, plano ativo, atalho para o capítulo e os versículos da semana.
 - **Bíblia:** leitor com os 66 livros, busca por palavra ou referência, capítulos e botão de anotação em cada versículo.
 - **Estudos:** devocional de 30 dias, histórias da Bíblia, planos de leitura e comentários sobre o capítulo selecionado no leitor.
-- **Notas:** anotações pessoais com busca.
-- **Ajustes:** voz do versículo, tamanho do texto, notificações push, instalação do app e identidade da marca.
+- **Notas:** versículos favoritos e anotações pessoais com busca.
+- **Ajustes:** voz do versículo, tradução, tamanho do texto, notificações push, uso offline, backup (exportar/importar), instalação do app e identidade da marca.
 
 Ao tocar na notificação ou em **Ver na Bíblia**, o app abre direto na aba **Bíblia** com o versículo destacado.
 
@@ -125,7 +151,7 @@ A BSL não possui narração gravada: os MP3s são síntese da Matilda, não gra
 
 ### Áudios preparados
 
-Os arquivos em `public/audio/` cobrem o dia atual (calendário de Brasília) e os 8 seguintes. O cliente lê `public/audio/manifest.json`; se a data de hoje estiver lá, usa o MP3 estático. Depois desse período, cai automaticamente em `/api/tts?voice=matilda`, que gera na primeira reprodução do dia. Não existe hoje um job que adicione novos MP3s automaticamente: o buffer é regenerado com o script abaixo.
+Quando o buffer está atualizado, os arquivos em `public/audio/` cobrem o dia atual (calendário de Brasília) e os 8 seguintes. O cliente lê `public/audio/manifest.json`; se a data de hoje estiver lá, usa o MP3 estático. Fora desse período, cai automaticamente em `/api/tts?voice=matilda`, que gera na primeira reprodução do dia. Não existe hoje um job que adicione novos MP3s automaticamente: o buffer é regenerado com o script abaixo. (Os MP3s atuais são de 30/11 a 08/12/2026, gerados antes da lista curada; regenere antes de contar com eles.)
 
 Para regenerar (por exemplo, no dia seguinte ou para estender o período):
 
@@ -179,16 +205,20 @@ python -X utf8 scripts/validar_biblia.py
 
 O script baixa o JSON da Free Use Bible API, remove os apócrifos e gera `data/bible.json` compacto. Depois rode `npm run check && npm test && npm run build`.
 
-O versículo do dia é escolhido por dias desde 1970 no calendário de Brasília. Todos recebem o mesmo versículo, e a troca acontece à meia-noite local — coerente com o envio diário das 8h.
+O versículo do dia é escolhido por dias desde 1970 no calendário de Brasília, percorrendo a lista curada de `src/daily-verses.ts` (228 passagens, ciclo de ~7,5 meses). Todos recebem o mesmo versículo, e a troca acontece à meia-noite local — coerente com o envio diário das 8h. O script de áudio usa a mesma lista, então o MP3 preparado corresponde ao versículo exibido.
 
 ### Endpoints
 
 ```
 GET  /api/verse                       versículo do dia, posição e histórico de 7 dias
+GET  /api/bible/translations          traduções disponíveis (BSL é a padrão)
 GET  /api/bible/books                 lista dos 66 livros
 GET  /api/bible/chapter?book=GEN&chapter=1
 GET  /api/bible/search?q=pastor        busca por texto ou referência (até 30 resultados)
-GET  /api/stories                      histórias bíblicas com resumo e referência
+GET  /api/bible/offline               Bíblia completa num download (uso offline)
+GET  /api/devotional                  devocional de 30 dias (4 partes)
+GET  /api/plans                       8 planos de leitura
+GET  /api/stories                     histórias bíblicas com resumo e referência
 GET  /api/studies?book=GEN&chapter=1  estudos públicos (BibleTalk.tv)
 GET  /api/tts?voice=matilda           áudio online do versículo do dia (cache 24h)
 GET  /audio/manifest.json             dias com MP3 preparado
@@ -221,8 +251,26 @@ O app usa os PNGs em `public/icons/`, os ícones de aplicação em `public/icons
 ## Comandos úteis
 
 ```bash
-npm run check   # format + lint + tipos
-npm test        # testes do Worker
-npm run build   # build sem deploy
-npm run deploy  # publicar
+npm run check     # format + lint + tipos
+npm test          # testes do Worker e do conteúdo
+npm run test:e2e  # ponta a ponta nas 5 abas (Chromium headless, sem dependência nova)
+npm run build     # build sem deploy
+npm run deploy    # publicar
 ```
+
+## Dependências (auditoria de dezembro de 2026)
+
+A toolchain nasceu em versões experimentais/RC e continua funcionando; a troca para as estáveis é um passo separado, com testes e prévia, não uma faxina silenciosa. Estado conferido no registro do npm em 11/12/2026:
+
+| Pacote                        | Declarado                                | Instalado (lock) | Estável atual              | Observação                                                                                               |
+| ----------------------------- | ---------------------------------------- | ---------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `cf`                          | `^1.0.0-rc.6`                            | 1.0.0-rc.6       | 1.1.0                      | CLI de dev/build/deploy e `cloudflare.config.ts`; trocar exige conferir config, bindings e cron gerados. |
+| `@cloudflare/vite-plugin`     | `^2.0.0-rc.0`                            | 2.0.0-rc.7       | 2.0.3                      | Peer `vite ^7 \|\| ^8`; anda junto com o item abaixo.                                                    |
+| `vite` (override)             | `npm:@voidzero-dev/vite-plus-core@1.4.0` | 1.4.0            | vite 8.4.2 / core 8.4.2000 | O override troca o Vite pelo núcleo do Vite+; é o ponto mais sensível da troca.                          |
+| `vite-plus`                   | `1.4.0` (fixo)                           | 1.4.0            | 1.10.0                     | Fornece `vp check/fmt/test`; subir pode mudar formatação/lint do repo inteiro.                           |
+| `vitest` (override)           | `5.0.5` (fixo)                           | 5.0.5            | 5.1.2                      | Override fixa a versão que o Vite+ espera; subir junto com ele.                                          |
+| `@cloudflare/vitest-plugin`   | `^1.8.3`                                 | 1.10.1           | 1.11.3                     | Roda os testes no workerd; atualização menor, baixo risco.                                               |
+| `typescript`                  | `^7.0.2`                                 | 7.0.2            | 7.0.2                      | Já é a estável atual.                                                                                    |
+| `@block65/webcrypto-web-push` | `^2.0.0`                                 | 2.0.0            | 2.0.0                      | Única dependência de runtime; já é a atual.                                                              |
+
+Risco de trocar: médio. Nada aqui é vulnerabilidade conhecida — é dívida de versão. A ordem segura é subir `vite-plus` + override do `vite` + `vitest` juntos (são um conjunto), depois `cf` e `@cloudflare/vite-plugin`, rodando `npm run check`, `npm test`, `npm run test:e2e` e `npm run build` a cada passo e comparando o bundle gerado antes de publicar.

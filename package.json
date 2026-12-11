@@ -9,6 +9,7 @@
 		"check": "cf workers types && vp check",
 		"format": "vp fmt",
 		"test": "vp test",
+		"test:e2e": "node test/e2e.mjs",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
 	},
 	"dependencies": {

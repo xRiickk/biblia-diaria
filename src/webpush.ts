@@ -19,12 +19,6 @@ export function uint8ArrayToBase64Url(bytes: Uint8Array): string {
 	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-export function base64UrlToUint8Array(value: string): Uint8Array {
-	const base64 = value.replaceAll("-", "+").replaceAll("_", "/");
-	const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-	return Uint8Array.from(atob(padded), (character) => character.codePointAt(0)!);
-}
-
 /** Gera (uma única vez) e recupera as chaves VAPID do servidor. */
 export async function getVapidKeys(kv: KVNamespace): Promise<StoredVapidKeys> {
 	const stored = await kv.get<StoredVapidKeys>(VAPID_KV_KEY, "json");

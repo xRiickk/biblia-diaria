@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -26,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 BIBLE = ROOT / "data" / "bible.json"
+DAILY_VERSES = ROOT / "src" / "daily-verses.ts"
 OUTPUT = ROOT / "public" / "audio"
 
 VOICE = "matilda"
@@ -37,27 +39,36 @@ SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
 
 def load_verses() -> list[dict]:
+    """Versículos do dia na ordem da lista curada de `src/daily-verses.ts`.
+
+    O texto vem de `data/bible.json`; a lista curada é a mesma que o Worker
+    usa, então o MP3 preparado sempre corresponde ao versículo exibido.
+    """
     data = json.loads(BIBLE.read_text(encoding="utf-8"))
-    verses: list[dict] = []
+    by_reference: dict[tuple[str, int, int], dict] = {}
     for book in data["books"]:
         for chapter_number, chapter_verses in book["chapters"]:
             for number, text, *_rest in chapter_verses:
-                if not text.strip():
-                    continue
-                verses.append(
-                    {
-                        "bookId": book["id"],
-                        "reference": f'{book["name"]} {chapter_number}:{number}',
-                        "text": text,
-                        "chapter": chapter_number,
-                        "verse": number,
-                    }
-                )
+                by_reference[(book["id"], chapter_number, number)] = {
+                    "bookId": book["id"],
+                    "reference": f'{book["name"]} {chapter_number}:{number}',
+                    "text": text,
+                    "chapter": chapter_number,
+                    "verse": number,
+                }
+    curated = re.findall(
+        r'\["([A-Z0-9]+)",\s*(\d+),\s*(\d+)\]',
+        DAILY_VERSES.read_text(encoding="utf-8"),
+    )
+    verses = [by_reference[(book, int(chapter), int(number))] for book, chapter, number in curated]
+    if not verses:
+        raise SystemExit(f"nenhum versículo curado encontrado em {DAILY_VERSES}")
     return verses
 
 
 def verse_for(day: date, verses: list[dict]) -> dict:
-    """Mesmo cálculo de `verseForDate` do Worker: dias desde 1970 no calendário de Brasília."""
+    """Mesmo cálculo de `verseForDate` do Worker: dias desde 1970 (calendário de
+    Brasília) percorrendo a lista curada, não a Bíblia inteira."""
     return verses[(day - EPOCH).days % len(verses)]
 
 
