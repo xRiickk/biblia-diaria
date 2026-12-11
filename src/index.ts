@@ -4,6 +4,7 @@ import {
 	formatDatePtBr,
 	getAvailableTranslations,
 	getChapter,
+	getOfflineBible,
 	getTranslationInfo,
 	getVerse,
 	listBooks,
@@ -24,10 +25,10 @@ const TTS_PREFIX = "tts:v2:";
 const ELEVENLABS_MODEL = "eleven_multilingual_v2";
 const ONLINE_VOICES = new Map([["matilda", "XrExE9yKIg1WjnnlVkGX"]]);
 
-function json(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
 	return Response.json(data, {
 		status,
-		headers: { "Content-Type": "application/json; charset=utf-8" },
+		headers: { "Content-Type": "application/json; charset=utf-8", ...extraHeaders },
 	});
 }
 
@@ -299,6 +300,14 @@ export default {
 			return json({
 				translation: getTranslationInfo(translationId),
 				books: listBooks(translationId),
+			});
+		}
+
+		if (pathname === "/api/bible/offline" && request.method === "GET") {
+			// Download único para uso offline; o service worker guarda no
+			// aparelho (cache-first) e o cliente lê/busca localmente.
+			return json(getOfflineBible(getRequestedTranslation(request)), 200, {
+				"Cache-Control": "public, max-age=604800",
 			});
 		}
 

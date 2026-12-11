@@ -345,3 +345,19 @@ it("gera e devolve a chave pública VAPID", async () => {
 	const body = (await response.json()) as { publicKey: string };
 	expect(body.publicKey.length).toBeGreaterThan(80);
 });
+
+it("serve a Bíblia completa para download offline", async () => {
+	const response = await SELF.fetch("https://example.com/api/bible/offline");
+	expect(response.status).toBe(200);
+	expect(response.headers.get("cache-control")).toContain("max-age=");
+	const body = (await response.json()) as {
+		translation: { id: string };
+		books: Array<{ id: string; name: string; chapters: Array<[number, unknown[]]> }>;
+	};
+	expect(body.translation.id).toBe("bsl");
+	expect(body.books).toHaveLength(66);
+	expect(body.books[0]!.name).toBe("Gênesis");
+	expect(body.books.at(-1)!.name).toBe("Apocalipse");
+	const chapters = body.books.reduce((sum, book) => sum + book.chapters.length, 0);
+	expect(chapters).toBe(1189);
+});

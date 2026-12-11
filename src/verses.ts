@@ -332,6 +332,15 @@ export function listBooks(translationId?: unknown) {
 	return getData(translationId).books;
 }
 
+/**
+ * Bíblia completa no formato compacto original, para o aparelho guardar
+ * e ler/buscar offline. ~4,2 MB de JSON (~1,3 MB comprimido).
+ */
+export function getOfflineBible(translationId?: unknown) {
+	const data = getData(translationId);
+	return { translation: data.info, books: data.bible.books };
+}
+
 /** Um versículo pelo endereço (livro, capítulo, número), ou undefined. */
 export function getVerse(
 	bookId: string,
