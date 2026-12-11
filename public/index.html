@@ -142,6 +142,13 @@
 						</div>
 					</section>
 
+					<section class="card continue-reading" id="continue-reading" hidden>
+						<p class="continue-reading__eyebrow">Continue de onde parou</p>
+						<h2 id="continue-reading-title"></h2>
+						<p class="continue-reading__meta" id="continue-reading-meta"></p>
+						<button class="button" id="continue-reading-open" type="button">Continuar lendo</button>
+					</section>
+
 					<section class="card devotional-today" id="today-devotional" hidden>
 						<p class="devotional-today__eyebrow">Devocional de 30 dias</p>
 						<h2 id="today-devotional-title">A Palavra que ilumina o dia</h2>
@@ -308,6 +315,18 @@
 				</section>
 
 				<section class="panel" role="tabpanel" data-panel="notas" hidden>
+					<section class="card favorites" id="favorites">
+						<div class="notes__head">
+							<h2>Versículos favoritos</h2>
+							<span class="notes__count" id="favorites-count"></span>
+						</div>
+						<p class="notes__hint">
+							Toque na estrela ao lado de um versículo no leitor para guardá-lo aqui. Ficam somente
+							neste aparelho e funcionam offline.
+						</p>
+						<div class="notes__list" id="favorites-list" aria-live="polite"></div>
+					</section>
+
 					<section class="card notes" id="notes">
 						<div class="notes__head">
 							<h2>Minhas anotações</h2>

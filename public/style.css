@@ -395,11 +395,13 @@ body {
 	line-height: 1.5;
 }
 
-.plan-today {
+.plan-today,
+.continue-reading {
 	background: linear-gradient(145deg, var(--card), var(--surface-soft));
 }
 
-.plan-today__eyebrow {
+.plan-today__eyebrow,
+.continue-reading__eyebrow {
 	margin: 0 0 6px;
 	color: var(--accent);
 	font-size: 0.72rem;
@@ -408,7 +410,8 @@ body {
 	text-transform: uppercase;
 }
 
-.plan-today h2 {
+.plan-today h2,
+.continue-reading h2 {
 	margin: 0;
 	font-size: 1.15rem;
 }
@@ -435,7 +438,8 @@ body {
 	transition: width 240ms ease;
 }
 
-.plan-today__meta {
+.plan-today__meta,
+.continue-reading__meta {
 	margin: 0 0 14px;
 	color: var(--muted);
 	font-size: 0.8rem;
@@ -590,6 +594,7 @@ body.focus-mode .reader__text {
 }
 
 body.focus-mode .verse__note,
+body.focus-mode .verse__favorite,
 body.focus-mode .verse__marker {
 	display: none;
 }
@@ -797,13 +802,67 @@ body.focus-mode .verse__marker {
 	background: rgba(236, 72, 153, 0.12);
 }
 
+.verse__favorite {
+	margin-left: 2px;
+	color: var(--muted);
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	background: transparent;
+	border: none;
+	cursor: pointer;
+	display: inline-flex;
+	vertical-align: middle;
+	align-items: center;
+	justify-content: center;
+	transition:
+		transform 0.15s ease,
+		background 0.15s ease,
+		color 0.15s ease;
+	flex-shrink: 0;
+}
+
+.verse__favorite svg {
+	width: 18px;
+	height: 18px;
+	transition: fill 0.15s ease;
+}
+
+.verse__favorite:hover {
+	background: rgba(213, 158, 68, 0.14);
+	color: var(--accent);
+	transform: scale(1.1);
+}
+
+.verse__favorite:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.verse__favorite--active {
+	color: var(--gold);
+}
+
+.verse__favorite--active svg {
+	fill: var(--gold);
+}
+
+.reader__text p.verse--favorite {
+	margin-inline: -8px;
+	padding-inline: 8px;
+	border-radius: 8px;
+	background: rgba(213, 158, 68, 0.13);
+	box-shadow: inset 3px 0 0 var(--gold);
+}
+
 .verse--marked {
 	border-radius: 8px;
 	background: rgba(213, 158, 68, 0.22);
 }
 
 .studies h2,
-.notes h2 {
+.notes h2,
+.favorites h2 {
 	margin: 0;
 	font-size: 1.1rem;
 }

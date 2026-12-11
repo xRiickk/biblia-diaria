@@ -21,6 +21,7 @@ const PLANS_KEY = "biblia-diaria.plans.v1";
 const READING_KEY = "biblia-diaria.reading.v1";
 const GOAL_KEY = "biblia-diaria.goal.v1";
 const DEVOTIONAL_KEY = "biblia-diaria.devotional.v1";
+const LAST_READING_KEY = "biblia-diaria.last-reading.v1";
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 
 /** Planos fixos: um capítulo por dia, sem conteúdo de terceiros. */
@@ -130,6 +131,10 @@ const elements = {
 	todayDevotionalMeta: document.querySelector("#today-devotional-meta"),
 	todayDevotionalBar: document.querySelector("#today-devotional-bar"),
 	todayDevotionalOpen: document.querySelector("#today-devotional-open"),
+	continueReading: document.querySelector("#continue-reading"),
+	continueReadingTitle: document.querySelector("#continue-reading-title"),
+	continueReadingMeta: document.querySelector("#continue-reading-meta"),
+	continueReadingOpen: document.querySelector("#continue-reading-open"),
 	devotionalIntro: document.querySelector("#devotional-intro"),
 	devotionalBar: document.querySelector("#devotional-bar"),
 	devotionalMeta: document.querySelector("#devotional-meta"),
@@ -171,6 +176,8 @@ const elements = {
 	deleteNote: document.querySelector("#delete-note"),
 	noteSearch: document.querySelector("#note-search"),
 	notesList: document.querySelector("#notes-list"),
+	favoritesCount: document.querySelector("#favorites-count"),
+	favoritesList: document.querySelector("#favorites-list"),
 	status: document.querySelector("#status"),
 	message: document.querySelector("#message"),
 	enable: document.querySelector("#enable"),
@@ -222,6 +229,7 @@ let speechToken = 0;
 let speaking = false;
 let notes = [];
 let favorites = [];
+let lastReading = null;
 let markers = [];
 let editingContext = null;
 let studiesRequest = 0;
@@ -350,6 +358,7 @@ function collectAllData() {
 		markers: markers,
 		planProgress: planProgress,
 		devotional: devotionalState,
+		lastReading: lastReading,
 		readingScale: readingScale,
 		voicePrefs: voicePrefs,
 		theme: theme,
@@ -385,7 +394,9 @@ function importBackup(file) {
 				return;
 			}
 			if (Array.isArray(data.notes)) notes = data.notes;
-			if (Array.isArray(data.favorites)) favorites = data.favorites;
+			if (Array.isArray(data.favorites)) favorites = normalizeFavorites(data.favorites);
+			if (data.lastReading && typeof data.lastReading === "object")
+				lastReading = normalizeLastReading(data.lastReading);
 			if (Array.isArray(data.markers)) markers = data.markers;
 			if (data.planProgress && typeof data.planProgress === "object")
 				planProgress = data.planProgress;
@@ -415,6 +426,8 @@ function saveAllData() {
 		localStorage.setItem(MARKER_KEY, JSON.stringify(markers));
 		localStorage.setItem(PLANS_KEY, JSON.stringify(planProgress));
 		localStorage.setItem(DEVOTIONAL_KEY, JSON.stringify(devotionalState));
+		if (lastReading) localStorage.setItem(LAST_READING_KEY, JSON.stringify(lastReading));
+		else localStorage.removeItem(LAST_READING_KEY);
 		localStorage.setItem(READING_KEY, String(readingScale));
 		localStorage.setItem(VOICE_KEY, JSON.stringify(voicePrefs));
 		localStorage.setItem(THEME_KEY, theme);
@@ -438,6 +451,8 @@ function applyAllData() {
 	renderTodayPlan();
 	renderDevotional();
 	renderNotes();
+	renderFavorites();
+	renderContinueReading();
 }
 
 function setBackupMessage(text) {
@@ -1924,6 +1939,31 @@ function renderChapter(data) {
 			noteButton.title = "Editar anotação";
 		}
 
+		// Favorite button (estrela)
+		const favoriteActive = isFavorite(data.book.id, data.chapter, verse.number);
+		if (favoriteActive) paragraph.classList.add("verse--favorite");
+		const favoriteButton = document.createElement("button");
+		favoriteButton.className = "verse__favorite";
+		favoriteButton.type = "button";
+		favoriteButton.innerHTML =
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>';
+		updateFavoriteButton(
+			favoriteButton,
+			favoriteActive,
+			`${data.book.name} ${data.chapter}:${verse.number}`,
+		);
+		favoriteButton.addEventListener("click", (event) => {
+			event.stopPropagation();
+			toggleFavorite({
+				bookId: data.book.id,
+				chapter: data.chapter,
+				number: verse.number,
+				reference: `${data.book.name} ${data.chapter}:${verse.number}`,
+				text: verse.text,
+			});
+		});
+		paragraph.append(favoriteButton);
+
 		// Marker button
 		const marker = getMarker(data.book.id, data.chapter, verse.number);
 		const markerButton = document.createElement("button");
@@ -1957,7 +1997,7 @@ function renderChapter(data) {
 	updateUrl();
 }
 
-async function loadChapter(bookId, chapterNumber) {
+async function loadChapter(bookId, chapterNumber, { remember = true } = {}) {
 	const book = books.find((item) => item.id === bookId);
 	if (!book) return;
 
@@ -1975,6 +2015,7 @@ async function loadChapter(bookId, chapterNumber) {
 		const data = await response.json();
 		currentChapterData = data;
 		renderChapter(data);
+		if (remember) saveLastReading(book, currentChapter);
 		studiesLoadedFor = null;
 		if (activeTab === "estudos") void loadStudies(book.id, currentChapter);
 	} catch {
@@ -1982,6 +2023,7 @@ async function loadChapter(bookId, chapterNumber) {
 		if (local) {
 			currentChapterData = local;
 			renderChapter(local);
+			if (remember) saveLastReading(book, currentChapter);
 			studiesLoadedFor = null;
 			return;
 		}
@@ -2028,10 +2070,24 @@ async function loadBooks(preferredBookId, preferredChapter) {
 	const requestedChapter = preferredChapter ?? Number(params.get("chapter"));
 	const requestedVerse = Number(params.get("verse"));
 	const requestedBook = books.find((item) => item.id === requestedBookId);
-	const initialBook = requestedBook ?? books[0];
+	// Sem livro pedido (abertura normal/PWA), reabre onde a leitura parou.
+	const restoredBook =
+		!requestedBook && lastReading ? books.find((item) => item.id === lastReading.bookId) : null;
+	const initialBook = requestedBook ?? restoredBook ?? books[0];
 	const initialChapter =
-		Number.isInteger(requestedChapter) && requestedChapter > 0 ? requestedChapter : 1;
-	await loadChapter(initialBook.id, initialChapter);
+		Number.isInteger(requestedChapter) && requestedChapter > 0
+			? requestedChapter
+			: restoredBook
+				? lastReading.chapter
+				: 1;
+	// Abertura automática não cria "continue lendo" do nada; link explícito
+	// (?book=) e troca de tradução atualizam a memória de leitura.
+	await loadChapter(initialBook.id, initialChapter, {
+		remember: Boolean(preferredBookId || params.has("book")),
+	});
+	renderContinueReading();
+	// Com os livros carregados, favoritos antigos ganham o nome do livro.
+	renderFavorites();
 
 	if (!preferredBookId) {
 		const validTabs = ["hoje", "biblia", "estudos", "notas", "ajustes"];
@@ -2153,13 +2209,296 @@ function loadNotes() {
 	}
 }
 
+function favoriteKey(bookId, chapter, number) {
+	return `${bookId}:${chapter}:${number}`;
+}
+
+/**
+ * Favoritos já existiam só como armazenamento, sem formato fechado.
+ * Aceita o formato atual e variantes antigas prováveis (objeto com
+ * `verse` em vez de `number`, ou string "PSA:23:1") sem perder dados.
+ */
+function normalizeFavorite(entry) {
+	let bookId = "";
+	let chapter = 0;
+	let number = 0;
+	let reference = "";
+	let text = "";
+	let translation = "";
+	let createdAt = "";
+
+	if (typeof entry === "string") {
+		const match = entry.trim().match(/^([A-Za-z0-9]+)[:\s](\d+)[:](\d+)$/);
+		if (!match) return null;
+		bookId = match[1].toUpperCase();
+		chapter = Number(match[2]);
+		number = Number(match[3]);
+	} else if (entry && typeof entry === "object") {
+		bookId = String(entry.bookId ?? entry.book_id ?? "")
+			.trim()
+			.toUpperCase();
+		chapter = Number(entry.chapter);
+		number = Number(entry.number ?? entry.verse);
+		reference = typeof entry.reference === "string" ? entry.reference : "";
+		text = typeof entry.text === "string" ? entry.text : "";
+		translation = typeof entry.translation === "string" ? entry.translation : "";
+		createdAt =
+			typeof entry.createdAt === "string"
+				? entry.createdAt
+				: typeof entry.updatedAt === "string"
+					? entry.updatedAt
+					: "";
+		if (!bookId && typeof entry.key === "string") {
+			const match = entry.key.match(/^([A-Za-z0-9]+):(\d+):(\d+)$/);
+			if (match) {
+				bookId = match[1].toUpperCase();
+				chapter = Number(match[2]);
+				number = Number(match[3]);
+			}
+		}
+	} else {
+		return null;
+	}
+
+	if (!bookId || !Number.isInteger(chapter) || chapter < 1) return null;
+	if (!Number.isInteger(number) || number < 1) return null;
+	return {
+		key: favoriteKey(bookId, chapter, number),
+		bookId,
+		chapter,
+		number,
+		reference: reference || `${bookName(bookId)} ${chapter}:${number}`,
+		text,
+		translation,
+		createdAt,
+	};
+}
+
+function normalizeFavorites(stored) {
+	if (!Array.isArray(stored)) return [];
+	const byKey = new Map();
+	for (const entry of stored) {
+		const favorite = normalizeFavorite(entry);
+		if (!favorite) continue;
+		const existing = byKey.get(favorite.key);
+		// Em duplicidade, fica o registro mais completo.
+		if (!existing || (!existing.text && favorite.text)) byKey.set(favorite.key, favorite);
+	}
+	return [...byKey.values()];
+}
+
 function loadFavorites() {
 	try {
-		const stored = JSON.parse(localStorage.getItem(FAVORITE_KEY) ?? "[]");
-		favorites = Array.isArray(stored) ? stored : [];
+		favorites = normalizeFavorites(JSON.parse(localStorage.getItem(FAVORITE_KEY) ?? "[]"));
 	} catch {
 		favorites = [];
 	}
+}
+
+function persistFavorites() {
+	try {
+		localStorage.setItem(FAVORITE_KEY, JSON.stringify(favorites));
+		return true;
+	} catch {
+		setMessage("Não foi possível salvar os favoritos neste aparelho.");
+		return false;
+	}
+}
+
+function isFavorite(bookId, chapter, number) {
+	const key = favoriteKey(bookId, chapter, number);
+	return favorites.some((favorite) => favorite.key === key);
+}
+
+function updateFavoriteButton(button, active, reference) {
+	button.classList.toggle("verse__favorite--active", active);
+	button.setAttribute("aria-pressed", String(active));
+	button.title = active ? "Remover dos favoritos" : "Favoritar este versículo";
+	button.setAttribute(
+		"aria-label",
+		active ? `Remover ${reference} dos favoritos` : `Favoritar ${reference}`,
+	);
+}
+
+function refreshReaderFavorite(bookId, chapter, number) {
+	if (currentBook?.id !== bookId || currentChapter !== chapter) return;
+	const paragraph = document.getElementById(`verse-${number}`);
+	if (!paragraph) return;
+	const active = isFavorite(bookId, chapter, number);
+	paragraph.classList.toggle("verse--favorite", active);
+	const button = paragraph.querySelector(".verse__favorite");
+	if (button) {
+		const reference = `${currentBook.name} ${chapter}:${number}`;
+		updateFavoriteButton(button, active, reference);
+	}
+}
+
+function toggleFavorite({ bookId, chapter, number, reference, text }) {
+	const key = favoriteKey(bookId, chapter, number);
+	const existingIndex = favorites.findIndex((favorite) => favorite.key === key);
+	const removing = existingIndex >= 0;
+	if (removing) {
+		favorites.splice(existingIndex, 1);
+	} else {
+		favorites.push({
+			key,
+			bookId,
+			chapter,
+			number,
+			reference,
+			text: text ?? "",
+			translation: currentTranslation,
+			createdAt: new Date().toISOString(),
+		});
+	}
+	if (!persistFavorites()) {
+		// Desfaz a mudança em memória se o aparelho recusou salvar.
+		if (removing) loadFavorites();
+		else favorites = favorites.filter((favorite) => favorite.key !== key);
+		return;
+	}
+	refreshReaderFavorite(bookId, chapter, number);
+	renderFavorites();
+	setMessage(removing ? "Removido dos favoritos." : "Versículo favoritado ★");
+}
+
+function renderFavorites() {
+	if (!elements.favoritesList) return;
+	elements.favoritesCount.textContent = favorites.length
+		? `${favorites.length} ${favorites.length === 1 ? "favorito" : "favoritos"}`
+		: "";
+
+	if (!favorites.length) {
+		emptyMessage(
+			elements.favoritesList,
+			"Você ainda não tem versículos favoritos. Toque na estrela ao lado de um versículo no leitor.",
+		);
+		return;
+	}
+
+	const visible = [...favorites].sort((left, right) =>
+		(right.createdAt || "").localeCompare(left.createdAt || ""),
+	);
+	const cards = visible.map((favorite) => {
+		const card = document.createElement("article");
+		card.className = "note favorite";
+
+		const reference = document.createElement("p");
+		reference.className = "note__reference";
+		// Favorito antigo pode ter guardado o código do livro (ex.: "JHN 3:16").
+		const displayReference =
+			bookName(favorite.bookId) === favorite.bookId
+				? favorite.reference
+				: favorite.reference.replace(
+						new RegExp(`^${favorite.bookId}\\b`),
+						bookName(favorite.bookId),
+					);
+		reference.textContent = `★ ${displayReference}`;
+
+		const text = document.createElement("p");
+		text.className = "note__text";
+		text.textContent = favorite.text
+			? favorite.text.length > 220
+				? `${favorite.text.slice(0, 219)}…`
+				: favorite.text
+			: "Toque em Abrir versículo para ler no capítulo.";
+
+		const actions = document.createElement("div");
+		actions.className = "actions";
+
+		const open = document.createElement("button");
+		open.className = "button button--ghost";
+		open.type = "button";
+		open.textContent = "Abrir versículo";
+		open.addEventListener("click", () => {
+			void openChapter(favorite.bookId, favorite.chapter, favorite.number);
+		});
+
+		const remove = document.createElement("button");
+		remove.className = "button button--ghost";
+		remove.type = "button";
+		remove.textContent = "Remover";
+		remove.setAttribute("aria-label", `Remover ${favorite.reference} dos favoritos`);
+		remove.addEventListener("click", () => toggleFavorite(favorite));
+
+		actions.append(open, remove);
+		card.append(reference, text, actions);
+		return card;
+	});
+
+	elements.favoritesList.replaceChildren(...cards);
+}
+
+function normalizeLastReading(entry) {
+	if (!entry || typeof entry !== "object") return null;
+	const bookId = String(entry.bookId ?? "")
+		.trim()
+		.toUpperCase();
+	const chapter = Number(entry.chapter);
+	if (!bookId || !Number.isInteger(chapter) || chapter < 1) return null;
+	return {
+		bookId,
+		chapter,
+		bookName: typeof entry.bookName === "string" ? entry.bookName : "",
+		translation: typeof entry.translation === "string" ? entry.translation : "",
+		updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : "",
+	};
+}
+
+function loadLastReading() {
+	try {
+		lastReading = normalizeLastReading(
+			JSON.parse(localStorage.getItem(LAST_READING_KEY) ?? "null"),
+		);
+	} catch {
+		lastReading = null;
+	}
+}
+
+function saveLastReading(book, chapter) {
+	lastReading = {
+		bookId: book.id,
+		chapter,
+		bookName: book.name,
+		translation: currentTranslation,
+		updatedAt: new Date().toISOString(),
+	};
+	try {
+		localStorage.setItem(LAST_READING_KEY, JSON.stringify(lastReading));
+	} catch {
+		// Lembrar a leitura é um extra: se não salvar, o app segue normal.
+	}
+	renderContinueReading();
+}
+
+function renderContinueReading() {
+	if (!elements.continueReading) return;
+	if (!lastReading) {
+		elements.continueReading.hidden = true;
+		return;
+	}
+	const name = bookName(lastReading.bookId);
+	const displayName =
+		name === lastReading.bookId && lastReading.bookName ? lastReading.bookName : name;
+	elements.continueReadingTitle.textContent = `${displayName} ${lastReading.chapter}`;
+	const translation = translations.find((item) => item.id === lastReading.translation);
+	const label = translation ? translationLabel(translation) : lastReading.translation.toUpperCase();
+	elements.continueReadingMeta.textContent = label
+		? `Você parou neste capítulo · ${label}`
+		: "Você parou neste capítulo.";
+	elements.continueReading.hidden = false;
+}
+
+async function openContinueReading() {
+	if (!lastReading) return;
+	if (
+		lastReading.translation &&
+		lastReading.translation !== currentTranslation &&
+		translations.some((item) => item.id === lastReading.translation && item.available)
+	) {
+		await changeTranslation(lastReading.translation);
+	}
+	await openChapter(lastReading.bookId, lastReading.chapter);
 }
 
 function loadMarkers() {
@@ -2756,12 +3095,15 @@ async function init() {
 			localStorage.setItem(TRANSLATION_KEY, currentTranslation);
 		} catch {}
 	}
-	await loadTranslations();
-	await Promise.all([loadVerse(), loadBooks(), loadPregeneratedAudio()]);
 	loadNotes();
-	renderNotes();
 	loadFavorites();
 	loadMarkers();
+	loadLastReading();
+	renderNotes();
+	renderFavorites();
+	renderContinueReading();
+	await loadTranslations();
+	await Promise.all([loadVerse(), loadBooks(), loadPregeneratedAudio()]);
 	loadStreak();
 	registerStreak();
 	loadPlanProgress();
@@ -2835,6 +3177,7 @@ async function init() {
 	elements.goalChapters?.addEventListener("change", toggleGoal);
 	elements.focusModeBtn?.addEventListener("click", toggleFocusMode);
 	elements.studiesOpenBible.addEventListener("click", () => showTab("biblia"));
+	elements.continueReadingOpen?.addEventListener("click", () => void openContinueReading());
 	elements.todayPlanOpen.addEventListener("click", () => {
 		if (todayPlanContext) void openPlanDay(todayPlanContext.plan, todayPlanContext.index);
 	});
@@ -2889,7 +3232,7 @@ async function init() {
 
 	elements.chapterText.addEventListener("click", (event) => {
 		if (!(event.target instanceof Element)) return;
-		const button = event.target.closest("button[data-verse]");
+		const button = event.target.closest("button.verse__note[data-verse]");
 		if (!button || !button.dataset.book || !button.dataset.reference) return;
 		openEditor({
 			key: noteKey(
